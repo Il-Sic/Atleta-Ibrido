@@ -156,11 +156,25 @@ body.full .stack.cta{bottom:0;padding-bottom:6px}
 .thumb{flex:none;display:block;width:58px;height:52px;border-radius:14px;background:var(--ks);overflow:hidden}
 .thumb .fg{width:100%;height:100%}
 
+/* body photos: before and after side by side, then every photo */
+.phc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.phc.one{grid-template-columns:minmax(0,1fr);max-width:62%}
+.ph{margin:0}
+.ph img,.ptile img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px;background:var(--sur2)}
+.ph figcaption{margin-top:6px;font-size:.875rem;color:var(--tx2)}
+.ph figcaption b{color:var(--tx)}
+.pg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ptile{display:flex;flex-direction:column;gap:4px;min-height:44px;padding:0;border:0;background:transparent;color:var(--tx2);font-size:.75rem;font-weight:600;text-align:left}
+.pbig{display:block;width:100%;max-height:70vh;object-fit:contain;margin-top:12px;border-radius:16px;background:var(--sur2)}
+
 /* check-in, chips, banners */
 .lab{margin:16px 0 8px;font-size:.9375rem;font-weight:650}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:18px;background:var(--sur2)}
 .seg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .seg.four{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:14px}
+.seg.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+.seg.five .segb{padding:4px 2px;font-size:.875rem}
+.card .seg{margin-top:10px}
 .segb{display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:4px 4px;border:0;border-radius:14px;background:transparent;color:var(--tx2);font-size:.9375rem;font-weight:650;line-height:1.15}
 .segb[aria-pressed=true]{background:var(--acc);color:var(--onacc);font-weight:800;box-shadow:0 6px 16px -10px var(--acc)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -428,12 +442,13 @@ body.full .toast{left:50%;bottom:28px;margin-left:-210px}
 <div class="sbar" aria-hidden="true"></div>
 <div id="live" class="sr" aria-live="polite"></div>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
+<input type="file" id="photoFile" accept="image/*" hidden>
 <noscript><p style="padding:24px;font:16px system-ui">Questa app ha bisogno di JavaScript. Aprila in Safari o in un altro browser, non nell'anteprima dell'app File.</p></noscript>
 <script>
 'use strict';
 /* ---------- helpers ---------- */
 const PREVIEW = false; // true only in a hosted preview, where the page cannot download or print by itself
-const VERSION = '2.2.1', KEY = 'sic-hybrid-v2', KEY_PREV = 'sic-hybrid-v2-prev', KEY_V1 = 'sic-hybrid-v1';
+const VERSION = '2.3.0', KEY = 'sic-hybrid-v2', KEY_PREV = 'sic-hybrid-v2-prev', KEY_V1 = 'sic-hybrid-v1';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pad = n => String(n).padStart(2, '0');
@@ -446,13 +461,14 @@ const monday = s => addDays(s, -dow(s));
 const diffDays = (a, b) => Math.round((parseD(b) - parseD(a)) / 864e5);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const nf = v => String(v).replace('.', ','); // Italian decimal comma
 const fmtLong = s => cap(new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }).format(parseD(s)));
 const fmtShort = s => new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short' }).format(parseD(s));
 const fmtDate = s => new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }).format(parseD(s));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const DAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
 const DAYS_L = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'];
-const KIND = { A: 'Full Body A', B: 'Full Body B', C: 'Parte alta e tronco', run: 'Aerobico facile', mob: 'Mobilità', rest: 'Riposo', team: 'Pallavolo', match: 'Partita' };
+const KIND = { A: 'Full Body A', B: 'Full Body B', C: 'Agilità e parte alta', run: 'Aerobico facile', mob: 'Mobilità', rest: 'Riposo', team: 'Pallavolo', match: 'Partita' };
 const KSHORT = { A: 'A', B: 'B', C: 'C', run: 'Corsa', mob: 'Mob.', rest: 'Riposo', team: 'Volley', match: 'Partita' };
 const isStrength = k => k === 'A' || k === 'B' || k === 'C';
 const SITES = { ginocchio: 'Ginocchio', caviglia: 'Caviglia o Achille', anca: 'Anca o schiena', spalla: 'Spalla', gomito: 'Gomito o polso' };
@@ -504,7 +520,7 @@ const EX = {
     ladder: [R('Side plank', 30, 45, 'sh'), R('Copenhagen plank a leva corta', 15, 30, 'sh'), R('Copenhagen plank a leva lunga', 15, 30, 'sh')],
     cue: 'Sul fianco, ginocchio della gamba sopra appoggiato su un rialzo imbottito. Solleva il bacino e tienilo in linea. Niente dolore all’inguine.', err: ['Bacino che scende', 'Busto ruotato', 'Appoggio sul piede troppo presto'] },
   hand: { m: 'Spalle, controllo', reg: ['spalla', 'gomito'], start: 1,
-    ladder: [R('Pike hold', 20, 40, 'h'), R('Handstand al muro', 20, 40, 'h')],
+    ladder: [R('Pike hold', 20, 40, 'h'), R('Handstand al muro', 20, 40, 'h'), R('Handstand libero, tentativi', 5, 15, 'h')],
     cue: 'Solo se sai entrare e uscire in sicurezza. Polsi caldi, pancia verso il muro, spingi il pavimento. Fermati prima di cedere.', err: ['Schiena a banana', 'Spalle chiuse', 'Tenuta fino al cedimento'] },
   expl: { m: 'Potenza della parte alta', reg: ['spalla', 'gomito'], start: 1,
     ladder: [R('Push-up con salita rapida', 4, 6), R('Push-up esplosivi', 3, 5)],
@@ -527,6 +543,12 @@ const EX = {
   lsit: { m: 'Addominali, compressione', reg: ['spalla', 'gomito', 'anca'], start: 1,
     ladder: [R('Seated compression lift', 8, 10), R('Tuck L-sit', 10, 20, 'h'), R('L-sit', 10, 20, 'h')],
     cue: 'Sulle parallele, spingi verso il basso con le spalle lontane dalle orecchie, ginocchia al petto.', err: ['Spalle alle orecchie', 'Gomiti piegati', 'Schiena curva in avanti'] },
+  flev: { m: 'Dorsali, addominali, controllo', reg: ['spalla', 'gomito'], start: 0,
+    ladder: [R('Tuck front lever', 5, 10, 'h'), R('Advanced tuck front lever', 5, 10, 'h'), R('Front lever a una gamba', 5, 10, 'h'), R('Straddle front lever', 3, 8, 'h')],
+    cue: 'Appeso a braccia tese, spingi la sbarra verso le anche finché il busto è orizzontale, a pancia in su. Ginocchia raccolte, schiena piatta.', err: ['Gomiti piegati', 'Anche basse', 'Schiena curva'] },
+  mu: { m: 'Dorsali, tricipiti, potenza', reg: ['spalla', 'gomito'], start: 0,
+    ladder: [R('Pull-up esplosivo al petto', 3, 5), R('Muscle-up assistito con elastico', 2, 4), R('Muscle-up', 1, 3)],
+    cue: 'Tirata esplosiva verso le anche, petto sopra la sbarra, poi spingi fino a braccia tese. Niente slanci di gambe.', err: ['Tirata lenta', 'Un braccio alla volta', 'Slancio di gambe'] },
 };
 const JUMP = {
   land: { n: 'Atterraggi con arresto', unit: 'atterraggi', rest: 45, cue: 'Dalle punte, scendi di scatto in mezzo squat e resta fermo due secondi. Ginocchia in linea con i piedi, nessun rumore.' },
@@ -536,11 +558,17 @@ const JUMP = {
   lat: { n: 'Balzo laterale con arresto', unit: 'per lato', side: true, rest: 60, cue: 'Spingi di lato da una gamba, atterra sull’altra e resta fermo due secondi prima del balzo successivo.' },
   latc: { n: 'Balzi laterali continui', unit: 'per lato', side: true, rest: 60, cue: 'Da una gamba all’altra senza pausa, contatti brevi, bacino stabile.' },
   acc: { n: 'Accelerazioni da 10 metri', unit: 'scatto', rest: 60, noContact: true, cue: 'Partenza da fermo, dieci metri alla massima accelerazione, ritorno camminando.' },
+  // agility and coordination: the block that opens session C
+  skip: { n: 'Skip A', unit: 'metri', rest: 45, agi: true, noContact: true, reg: ['caviglia', 'ginocchio', 'anca'], cue: 'Ginocchio alto e rapido, appoggio sull’avampiede sotto il bacino, braccia coordinate con le gambe. Busto alto.' },
+  bear: { n: 'Bear crawl', unit: 'metri', rest: 45, agi: true, noContact: true, reg: ['spalla', 'gomito'], cue: 'A quattro zampe con le ginocchia sollevate di pochi centimetri. Avanza muovendo insieme mano e piede opposti, schiena piatta.' },
+  ape: { n: 'Passo della scimmia', unit: 'per lato', side: true, rest: 60, agi: true, noContact: true, reg: ['spalla', 'gomito', 'ginocchio', 'anca'], cue: 'Accosciato, appoggia le mani a terra di lato, carica il peso sulle braccia e porta i piedi accanto alle mani con un piccolo salto.' },
+  hop: { n: 'Saltello su una gamba con arresto', unit: 'per lato', side: true, rest: 45, agi: true, reg: ['ginocchio', 'caviglia'], cue: 'Piccolo salto in avanti da una gamba, atterra sulla stessa e resta fermo due secondi, ginocchio in linea con il piede.' },
+  cod: { n: 'Navetta 5-10-5', unit: 'prova', rest: 75, agi: true, noContact: true, reg: ['ginocchio', 'caviglia', 'anca'], cue: 'Cinque metri da un lato, dieci dall’altro, cinque di nuovo indietro. Bacino basso nei cambi di direzione, tocca la linea con la mano.' },
 };
-const JUMP_IDS = Object.keys(JUMP);
+const JUMP_IDS = Object.keys(JUMP).filter(id => !JUMP[id].agi), AGI_IDS = Object.keys(JUMP).filter(id => JUMP[id].agi);
 const TPL = {
-  A: [{ ex: ['bss'], rest: 135, role: 'main' }, { ex: ['pull', 'dip'], rest: 100, role: 'main' }, { ex: ['curl', 'row'], rest: 90, role: 'acc3' }, { ex: ['calf', 'knee'], rest: 75, role: 'acc3' }],
-  B: [{ ex: ['step'], rest: 135, role: 'main' }, { ex: ['chin', 'pike'], rest: 100, role: 'main' }, { ex: ['hip'], rest: 90, role: 'acc3' }, { ex: ['row', 'decl'], rest: 75, role: 'acc3' }, { ex: ['sol', 'cop'], rest: 60, role: 'acc2' }],
+  A: [{ ex: ['flev'], rest: 90, role: 'skill', gate: 'flev' }, { ex: ['bss'], rest: 135, role: 'main' }, { ex: ['pull', 'dip'], rest: 100, role: 'main' }, { ex: ['curl', 'row'], rest: 90, role: 'acc3' }, { ex: ['calf', 'knee'], rest: 75, role: 'acc3' }],
+  B: [{ ex: ['mu'], rest: 120, role: 'skill', gate: 'mu' }, { ex: ['step'], rest: 135, role: 'main' }, { ex: ['chin', 'pike'], rest: 100, role: 'main' }, { ex: ['hip'], rest: 90, role: 'acc3' }, { ex: ['row', 'decl'], rest: 75, role: 'acc3' }, { ex: ['sol', 'cop'], rest: 60, role: 'acc2' }],
   C: [{ ex: ['hand'], rest: 60, role: 'skill' }, { ex: ['expl'], rest: 120, role: 'power' }, { ex: ['neut', 'push'], rest: 90, role: 'main' }, { ex: ['er', 'snow'], rest: 45, role: 'acc2' }, { ex: ['side', 'lsit'], rest: 60, role: 'acc2' }],
 };
 const FOURTH = new Set(['bss', 'step', 'pull', 'dip', 'chin', 'pike']);
@@ -558,7 +586,7 @@ const phaseOf = w => w <= 1 ? 'ing1' : w <= 3 ? 'ing2' : w <= 7 ? 'build' : w <=
 const PHASE = { ing1: 'ingresso', ing2: 'ingresso', build: 'costruzione', power: 'forza e potenza', taper: 'taper e test', v1: 'versione 1' };
 function setsFor(role, w, ci, light, exId) {
   const ph = phaseOf(w);
-  if (role === 'skill') return 3;
+  if (role === 'skill') return light || ci === 'tired' ? 2 : 3;
   if (role === 'power') return (w < 4 || ci !== 'ok' || light) ? 0 : ph === 'taper' ? 2 : 3;
   const T = { ing1: { main: 2, acc3: 2, acc2: 1 }, ing2: { main: w === 3 ? 3 : 2, acc3: 2, acc2: 2 }, build: { main: 3, acc3: 3, acc2: 2 }, power: { main: 3, acc3: 2, acc2: 2 }, taper: { main: 2, acc3: 1, acc2: 1 } };
   let n = T[ph][role] ?? 2;
@@ -581,13 +609,27 @@ function jumpMenu(w, mode, light) {
   if (ph === 'power') return [['pogo', 2, 10], ['cmj', 3, 3], ['appr', 4, 2], ['latc', 2, 4]];
   return [['cmj', 2, 3], ['appr', 3, 2]];
 }
+// Agility block of session C: technique first, speed from the building phase on.
+function agiMenu(w, light) {
+  if (light) return [['skip', 2, 15], ['bear', 2, 10], ['hop', 1, 3]];
+  const ph = phaseOf(w);
+  if (ph === 'ing1') return [['skip', 2, 15], ['bear', 2, 10], ['hop', 2, 3]];
+  if (ph === 'ing2') return [['skip', 2, 15], ['bear', 2, 10], ['ape', 2, 3], ['hop', 2, 3]];
+  if (ph === 'build') return [['skip', 2, 20], ['ape', 2, 4], ['hop', 2, 4], ['cod', 3, 1]];
+  if (ph === 'power') return [['skip', 2, 20], ['bear', 2, 15], ['ape', 2, 5], ['cod', 5, 1]];
+  return [['skip', 2, 15], ['cod', 3, 1]];
+}
+// Skills that need a base first: the front lever from week 3, the muscle-up once pull-ups with a pause are the rung in use.
+const pullRung = () => clamp(state.rungs.pull ?? EX.pull.start, 0, EX.pull.ladder.length - 1);
+const GATE = { flev: w => w >= 3 && pullRung() >= 2, mu: w => w >= 4 && pullRung() >= 4 };
 const contacts = menu => menu.reduce((a, [id, s, r]) => a + (JUMP[id].noContact ? 0 : s * r * (JUMP[id].side ? 2 : 1)), 0);
 const planContacts = plan => plan.reduce((a, i) => a + (i.jump && !JUMP[i.ex]?.noContact ? i.sets * i.hi * (i.side ? 2 : 1) : 0), 0);
 
 /* ---------- state ---------- */
 const defaultStart = () => { const t = today(), d = dow(t); return d <= 1 ? monday(t) : addDays(monday(t), 7); };
-const fresh = () => ({ schema: 2, onboarded: false, profile: { start: defaultStart(), teamDays: [], matchDay: null, micro: false, pairs: true, sound: true, theme: 'auto', skill: false },
-  rungs: {}, lock: {}, loads: {}, light: [], lightNo: [], cycles: [], sessions: [], tests: [], weights: [], timer: null, lastExport: null });
+const PROFILE_V = 23; // 2.3: skills and agility on, goal of a complete athlete
+const fresh = () => ({ schema: 2, onboarded: false, profile: { start: defaultStart(), teamDays: [], matchDay: null, micro: false, pairs: true, sound: true, theme: 'auto', skill: true, agi: true, v: PROFILE_V },
+  rungs: {}, lock: {}, loads: {}, light: [], lightNo: [], cycles: [], sessions: [], tests: [], weights: [], waist: [], bodyNo: null, news: false, timer: null, lastExport: null });
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const RE_D = /^\d{4}-\d{2}-\d{2}$/;
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
@@ -625,7 +667,10 @@ function normalize(x) {
   s.profile.start = monday(dateOr(p.start, s.profile.start));
   s.profile.teamDays = intList(p.teamDays, 0, 6);
   s.profile.matchDay = int(p.matchDay, 0, 6, null);
-  for (const k of ['micro', 'pairs', 'sound', 'skill']) if (typeof p[k] === 'boolean') s.profile[k] = p[k];
+  for (const k of ['micro', 'pairs', 'sound', 'skill', 'agi']) if (typeof p[k] === 'boolean') s.profile[k] = p[k];
+  // data from 2.2 or earlier: the skills were off by default, the new goal turns them on once and shows what changed
+  const older = p.v !== PROFILE_V; if (older) { s.profile.skill = true; s.profile.agi = true; }
+  s.news = older || x.news === true;
   s.profile.theme = ['auto', 'dark', 'light'].includes(p.theme) ? p.theme : 'auto';
   for (const [k, v] of Object.entries(isObj(x.rungs) ? x.rungs : {})) if (EX[k]) { const i = int(v, 0, EX[k].ladder.length - 1); if (i != null) s.rungs[k] = i; }
   for (const [k, v] of Object.entries(isObj(x.lock) ? x.lock : {})) if (EX[k] && v === true) s.lock[k] = true;
@@ -642,6 +687,8 @@ function normalize(x) {
   }
   s.tests = (Array.isArray(x.tests) ? x.tests : []).slice(0, 2000).map(t => isObj(t) ? { date: dateOr(t.date), label: str(t.label, 30), metric: str(t.metric, 20), value: typeof t.value === 'number' && isFinite(t.value) ? t.value : str(t.value, 20) } : null).filter(t => t && t.metric && t.value !== '');
   s.weights = (Array.isArray(x.weights) ? x.weights : []).slice(0, 2000).map(t => isObj(t) ? { date: dateOr(t.date), kg: num(t.kg, 20, 250) } : null).filter(t => t && t.date && t.kg != null);
+  s.waist = (Array.isArray(x.waist) ? x.waist : []).slice(0, 2000).map(t => isObj(t) ? { date: dateOr(t.date), cm: num(t.cm, 40, 200) } : null).filter(t => t && t.date && t.cm != null);
+  s.bodyNo = dateOr(x.bodyNo);
   if (isObj(x.timer)) { const end = num(x.timer.end, 0, 4e12), total = int(x.timer.total, 1, 3600); if (end != null && total != null) s.timer = { end, total, done: x.timer.done === true }; }
   s.lastExport = dateOr(x.lastExport);
   return s;
@@ -710,16 +757,21 @@ function buildPlan(kind, w, ctx) {
     for (const [id, sets, reps] of jumpMenu(w, ctx.jumps, ctx.light)) plan.push({ ex: id, name: JUMP[id].n, lo: reps, hi: reps, side: !!JUMP[id].side, hold: false, jump: true, unit: JUMP[id].unit, sets, rest: JUMP[id].rest, g: null, role: 'jump', rir: '', load: null, sub, skip: false });
     if (kind === 'B' && ctx.jumps === 'full' && !ctx.light && phaseOf(w) === 'power') plan.push({ ex: 'acc', name: JUMP.acc.n, lo: 1, hi: 1, side: false, hold: false, jump: true, unit: JUMP.acc.unit, sets: 5, rest: JUMP.acc.rest, g: null, role: 'jump', rir: '', load: null, sub: false, skip: false });
   }
+  if (kind === 'C' && state.profile.agi && ctx.ci !== 'tired' && !(ctx.ci === 'pain' && ctx.acute)) {
+    const sub = ctx.light || w <= 3;
+    for (const [id, sets, reps] of agiMenu(w, ctx.light)) { const j = JUMP[id]; if (!hit(j.reg)) plan.push({ ex: id, name: j.n, lo: reps, hi: reps, side: !!j.side, hold: false, jump: true, unit: j.unit, sets, rest: j.rest, g: null, role: 'agi', rir: '', load: null, sub, skip: false }); }
+  }
   let blocks = TPL[kind] || [];
   if (ctx.reduced && blocks.length > 2) blocks = blocks.slice(0, -1);
   blocks.forEach((b, bi) => {
-    if (b.role === 'skill' && !state.profile.skill) return;
+    if (b.role === 'skill' && (!state.profile.skill || ctx.reduced || (b.gate && !GATE[b.gate](w)))) return;
+    if (b.gate === 'mu' && (ctx.ci === 'tired' || ctx.light)) return; // explosive: not when tired or in a light week
     const items = [];
     for (const id of b.ex) {
       const e = EX[id]; if (hit(e.reg)) continue;
       if (b.role === 'power' && upperPain) continue;
       let sets = setsFor(b.role, w, ctx.ci === 'pain' ? 'ok' : ctx.ci, ctx.light, id);
-      if (ctx.reduced && bi === 0) sets = Math.min(sets, 2);
+      if (ctx.reduced && b === blocks.find(x => x.role === 'main')) sets = Math.min(sets, 2);
       if (!sets) continue;
       const ri = rungIdx(id, w), r = e.ladder[ri];
       items.push({ ex: id, name: r.n, lo: r.lo, hi: r.hi, side: r.side, hold: r.hold, jump: false, unit: r.hold ? 's' : 'rip.', sets, rest: b.rest, g: null, role: b.role, rir: rirFor(b.role, w, ctx.light), load: r.load ? (state.loads[id] ?? 5) : null, sub: false, skip: false });
@@ -838,7 +890,7 @@ function solvePose(p) {
   const arm = a => { const t = a || [sh[0] + 1, sh[1] + 40, 'b'], [el, hand] = twoLink(sh, t, SEG.ua, SEG.fa, t[2] || 'b'); return [sh, el, hand]; };
   const leg = l => { const [kn, an] = twoLink(hip, l, SEG.th, SEG.sh, l[2] || 'f'); return [hip, kn, an, polar(an, l[3] ?? 90, SEG.foot)]; };
   const l1 = p.l || (p.ft ? [p.ft[0], p.ft[1], 'f', p.fa] : [hip[0], hip[1] + 40, 'f']);
-  return { hip, sh, head: polar(sh, p.hd ?? ta, SEG.head), a1: arm(p.a), a2: arm(p.a2 === undefined ? p.a : p.a2), l1: leg(l1), l2: leg(p.l2 || l1) };
+  return { hip, sh, head: polar(sh, p.hd ?? ta, SEG.head), a1: arm(p.a), a2: arm(p.a2 === undefined ? p.a : p.a2), l1: leg(l1), l2: leg(p.l2 || l1), slide: !!p.slide };
 }
 const pts = a => a.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ');
 function drawProp(q) {
@@ -913,12 +965,30 @@ Object.assign(POSE, {
   pikeh: { lab: ['Tenuta'], f: [POSE.pike.f[0]] },
   comp: { lab: ['Seduto', 'Gambe sollevate'], f: [{ hip: [44, 88], t: 6, a: [54, 91, 'b'], l: [80, 89, 'u', 0] }, { hip: [44, 88], t: 10, a: [54, 91, 'b'], l: [78, 79, 'u', 20] }] },
   lsitf: { lab: ['Tenuta'], props: PBARS, f: [{ hip: [58, 59], t: -5, a: [56, 58, 'b'], l: [94, 58, 'u', 60] }] },
+  handf: { lab: ['Tenuta'], f: [{ hip: [60, 43], t: 180, hd: 180, a: [60, 91, 'b'], l: [60, 7, 'b', 0] }] },
+});
+// agility block and the skills that unlock with strength
+const LEVER = { hip: [76, 31], t: -90, hd: -90, a: [60, 8, 'd'] };
+const MUBAR = [['bar', 60, 34]];
+Object.assign(POSE, {
+  skip: { lab: ['Un ginocchio su', 'L’altro su'], f: [{ hip: [60, 53], t: 3, a: [50, 60, 'b'], a2: [72, 40, 'd'], l: [78, 71, 'f', 80], l2: [61, 88, 'f', 140] }, { hip: [60, 53], t: 3, a: [72, 40, 'd'], a2: [50, 60, 'b'], l: [61, 88, 'f', 140], l2: [78, 71, 'f', 80] }] },
+  bear: { lab: ['Mano e piede opposti', 'Cambio'], f: [{ hip: [70, 70], t: -80, hd: -70, a: [38, 91, 'b'], a2: [50, 91, 'b'], l: [92, 88, 'd', 220], l2: [82, 88, 'd', 220] }, { hip: [70, 70], t: -80, hd: -70, a: [50, 91, 'b'], a2: [38, 91, 'b'], l: [82, 88, 'd', 220], l2: [92, 88, 'd', 220] }] },
+  ape: { lab: ['Mani a terra', 'Piedi accanto alle mani'], f: [{ hip: [74, 78], t: -66, hd: -55, a: [44, 91, 'u'], a2: [50, 91, 'u'], l: [66, 91, 'u', 270], l2: [84, 91, 'u', 90] }, { hip: [56, 82], t: -52, hd: -45, a: [40, 91, 'u'], a2: [44, 91, 'u'], l: [50, 91, 'u', 270], l2: [62, 91, 'u', 90] }] },
+  hop: { lab: ['Spinta', 'Fermo'], f: [{ hip: [48, 62], t: 16, a: [38, 62, 'd'], l: [52, 91, 'f'], l2: [38, 70, 'd', 250], props: [['arc', 54, 40, 82, 40]] }, { hip: [74, 62], t: 12, a: [88, 54, 'd'], l: [78, 91, 'f'], l2: [64, 70, 'd', 250] }] },
+  cod: { lab: ['Tocca la linea', 'Riparti'], props: [['line', 90, 88, 90, 94.6]], f: [{ slide: true, hip: [58, 70], t: 48, hd: 70, a: [88, 91, 'd'], a2: [42, 52, 'd'], l: [76, 91, 'f'], l2: [36, 89, 'f', 200] }, { slide: true, hip: [62, 57], t: -30, hd: -40, a: [72, 58, 'b'], a2: [40, 42, 'd'], l: [46, 68, 'b', 240], l2: [84, 88, 'b', 160] }] },
+  flev: { lab: ['Appeso', 'Tenuta'], props: BAR, nofloor: true, f: [PULL[0], { ...LEVER, l: [78, 17, 'u', 90] }] },
+  flevt: { lab: ['Appeso', 'Tenuta'], props: BAR, nofloor: true, f: [PULL[0], { ...LEVER, l: [94, 13, 'u', 90] }] },
+  flev1: { lab: ['Appeso', 'Tenuta'], props: BAR, nofloor: true, f: [PULL[0], { ...LEVER, l: [112, 31, 'u', 90], l2: [78, 17, 'u', 90] }] },
+  flevs: { lab: ['Appeso', 'Tenuta'], props: BAR, nofloor: true, f: [PULL[0], { ...LEVER, l: [112, 31, 'u', 90] }] },
+  mu: { lab: ['Appeso', 'Petto alla sbarra'], props: BAR, nofloor: true, f: [PULL[0], { hip: [56, 31], t: -6, a: [60, 9, 'd'], l: [57, 67, 'f', 100] }] },
+  muf: { lab: ['Petto alla sbarra', 'Sopra la sbarra'], props: MUBAR, nofloor: true, f: [{ hip: [55, 58], t: -4, a: [60, 35, 'd'], l: [56, 94, 'f', 100] }, { hip: [58, 36], t: 4, a: [60, 35, 'b'], l: [57, 72, 'f', 100] }] },
 });
 // Ladder variants that are a different movement from the slot's main exercise.
 const NAMEPOSE = { 'Split squat': 'split', 'Skater squat': 'skater', 'Row a piedi rialzati': 'row', 'Row a presa supina': 'row', 'Australian row': 'row', 'Australian row a ginocchia piegate': 'row', 'Australian row a piedi rialzati': 'row',
   'Push-up': 'push', 'Push-up a mani rialzate': 'push', 'Push-up a piedi rialzati': 'decl', 'Push-up agli anelli': 'push', 'Pull-up assistito con elastico': 'neut', 'Chin-up assistito con elastico': 'neut', 'Trazioni a presa neutra': 'pull',
   'Nordic eccentrico assistito': 'nordic', 'Reverse crunch a terra': 'rcrunch', 'Hanging leg raise': 'legr', 'Toes-to-bar lento': 'legr', 'Glute bridge monopodalico a terra': 'bridge', 'Calf raise a due gambe': 'calff', 'Calf raise monopodalico a terra': 'calff',
-  'Side plank': 'side', 'Side plank a ginocchia piegate': 'side', 'Pike hold': 'pikeh', 'Seated compression lift': 'comp', 'L-sit': 'lsitf' };
+  'Side plank': 'side', 'Side plank a ginocchia piegate': 'side', 'Pike hold': 'pikeh', 'Seated compression lift': 'comp', 'L-sit': 'lsitf',
+  'Handstand libero, tentativi': 'handf', 'Advanced tuck front lever': 'flevt', 'Front lever a una gamba': 'flev1', 'Straddle front lever': 'flevs', 'Muscle-up assistito con elastico': 'muf', 'Muscle-up': 'muf' };
 const poseFor = (id, name) => NAMEPOSE[name] || id;
 function figure(id, name) {
   const d = POSE[id]; if (!d) return '';
@@ -931,7 +1001,9 @@ const thumb = (id, cls = '') => POSE[id] ? `<span class="thumb ${cls}">${posePan
 const MV = { bss: [2.4, 1, .4, .3], split: [2, 1, .4, .3], skater: [2.2, 1, .4, .3], pull: [1, 1.8, .4, .4], chin: [1, 1.8, .4, .4], neut: [1, 1.8, .4, .4], dip: [1.8, 1, .4, .3], curl: [1.6, 2.4, .3, .3], nordic: [2.6, 1, .4, .3], row: [1, 1.8, .4, .5],
   calf: [1.4, 1.6, .3, .8], calff: [1.4, 1.6, .3, .8], sol: [1.4, 1.6, .3, .8], knee: [1, 1.8, .4, .3], legr: [1.2, 2, .4, .3], rcrunch: [1, 1.8, .3, .3], step: [1, 2.2, .4, .4], pike: [1.8, 1, .4, .3], push: [1.8, 1, .4, .3], decl: [1.8, 1, .4, .3],
   hip: [1, 1.8, .3, .8], bridge: [1, 1.8, .3, .8], expl: [.28, .5, .7, .15], er: [1, 1.8, .3, .6], snow: [2.4, 2.4, .3, .3], comp: [.8, 1, .4, .8], land: [.3, 1, .7, 1.6], pogo: [.2, .2, .06, .02], cmj: [.3, .42, .5, .12], appr: [.3, .42, .5, .12],
-  lat: [.45, .45, .5, 1.4], latc: [.4, .4, .08, .08], acc: [.3, .3, .25, .1] };
+  lat: [.45, .45, .5, 1.4], latc: [.4, .4, .08, .08], acc: [.3, .3, .25, .1],
+  skip: [.22, .22, .04, .04], bear: [.5, .5, .12, .12], ape: [.5, .6, .45, .3], hop: [.45, .45, .5, 1.4], cod: [.35, .5, .35, .25],
+  flev: [1.4, 1.4, .5, 1.6], flevt: [1.4, 1.4, .5, 1.6], flev1: [1.4, 1.4, .5, 1.6], flevs: [1.4, 1.4, .5, 1.6], mu: [.35, 1.6, .4, .3], muf: [.6, 1.6, .4, .6] };
 const lerp = (a, b, t) => a + (b - a) * t, lerpP = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
 const angOf = (a, b) => Math.atan2(b[0] - a[0], a[1] - b[1]) * 180 / Math.PI;
 const lerpA = (a, b, t) => a + ((((b - a) % 360) + 540) % 360 - 180) * t;
@@ -947,7 +1019,8 @@ const LIN = new Set(['snow', 'er']);
 function blendPose(a, b, t, lin) {
   const hip = lerpP(a.hip, b.hip, t), sh = polar(hip, lerpA(angOf(a.hip, a.sh), angOf(b.hip, b.sh), t), SEG.torso);
   const arm = k => blendLimb(a.sh, b.sh, sh, a[k], b[k], SEG.ua, SEG.fa, t, lin);
-  const leg = k => { const l = blendLimb(a.hip, b.hip, hip, a[k], b[k], SEG.th, SEG.sh, t); return [...l, polar(l[2], lerpA(angOf(a[k][2], a[k][3]), angOf(b[k][2], b[k][3]), t), SEG.foot)]; };
+  // slide: the feet travel along the ground (a turn), instead of swinging under it
+  const leg = k => { const l = blendLimb(a.hip, b.hip, hip, a[k], b[k], SEG.th, SEG.sh, t, a.slide || b.slide); return [...l, polar(l[2], lerpA(angOf(a[k][2], a[k][3]), angOf(b[k][2], b[k][3]), t), SEG.foot)]; };
   return { hip, sh, head: polar(sh, lerpA(angOf(a.sh, a.head), angOf(b.sh, b.head), t), SEG.head), a1: arm('a1'), a2: arm('a2'), l1: leg('l1'), l2: leg('l2') };
 }
 function blendProps(def, t) {
@@ -984,6 +1057,8 @@ const WORK = {
   pike: [['delt', 'tri'], ['pec', 'trap']], hip: [['glute'], ['ham', 'erec']], decl: [['pec', 'delt'], ['tri', 'abs']], cop: [['add'], ['obl', 'abs']], hand: [['delt'], ['tri', 'trap', 'abs']], expl: [['pec', 'tri'], ['delt', 'abs']],
   push: [['pec', 'tri'], ['delt', 'abs']], er: [['rc'], ['delt']], snow: [['trap'], ['delt', 'rc', 'erec']], side: [['obl'], ['abs', 'glute', 'delt']], lsit: [['abs', 'hipf'], ['tri', 'quad']],
   land: [['quad', 'glute'], ['ham', 'calf']], pogo: [['calf'], ['quad']], cmj: [['quad', 'glute', 'calf'], ['ham']], appr: [['quad', 'glute', 'calf'], ['ham']], lat: [['glute', 'quad'], ['add', 'calf']], latc: [['glute', 'quad'], ['add', 'calf']], acc: [['glute', 'quad', 'ham'], ['calf']],
+  skip: [['hipf', 'calf'], ['quad', 'glute', 'abs']], bear: [['delt', 'abs'], ['quad', 'tri', 'hipf']], ape: [['quad', 'glute', 'delt'], ['add', 'tri', 'abs']], hop: [['quad', 'glute', 'calf'], ['ham', 'add']], cod: [['quad', 'glute', 'add'], ['ham', 'calf', 'obl']],
+  flev: [['lat', 'abs'], ['trap', 'delt', 'fore']], mu: [['lat', 'tri', 'bic'], ['pec', 'trap', 'fore']],
 };
 // Shapes are drawn for the left half of each view and mirrored; 'c' marks a single centred shape.
 const el = (cx, cy, rx, ry, rot = 0) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"${rot ? ` transform="rotate(${rot} ${cx} ${cy})"` : ''}/>`;
@@ -1097,7 +1172,7 @@ const HOW = {
     steps: ['Spingi il pavimento lontano fino ad avere le spalle vicino alle orecchie.', 'Stringi glutei e addome: corpo in linea, solo le punte dei piedi toccano il muro.', 'Resta fermo per il tempo indicato e scendi camminando, prima di cedere.'],
     tempo: 'Tenuta ferma, 20–40 secondi.', breath: 'Respira regolare.', feel: 'Spalle e parte alta della schiena.',
     fix: [['Schiena a banana', 'Costole basse e glutei stretti.'], ['Spalle chiuse', 'Spingi attivamente il pavimento per tutta la tenuta.'], ['Tenuta fino al cedimento', 'Scendi con qualche secondo di margine.']],
-    stop: 'Facoltativo. Non farlo se non sai entrare e uscire in sicurezza, o con dolore a polsi e spalle.' },
+    stop: 'Non farlo se non sai entrare e uscire in sicurezza, o con dolore a polsi e spalle. Per la verticale libera impara prima a uscire di lato ruotando una mano, su un prato o un tappeto.' },
   expl: { gear: 'Pavimento non scivoloso.',
     setup: 'Posizione di push-up, corpo teso, mani sotto le spalle.',
     steps: ['Scendi in controllo fino a un pugno da terra.', 'Spingi il più velocemente possibile, fino a staccare le mani da terra.', 'Atterra con i gomiti morbidi e riparti solo quando sei di nuovo fermo.'],
@@ -1175,6 +1250,41 @@ const HOW = {
     tempo: 'Massima accelerazione per dieci metri.', breath: 'Respira libero.', feel: 'Glutei e cosce che spingono indietro.',
     fix: [['Busto dritto subito', 'Resta inclinato per i primi passi.'], ['Passi lunghi in partenza', 'Primi passi corti e rapidi.'], ['Frenata brusca', 'Rallenta in almeno dieci metri.']],
     stop: 'Recupero completo camminando. Fastidio ai femorali: fermati.' },
+  skip: { gear: 'Un tratto piano di almeno 20 metri, scarpe da corsa.', setup: 'In piedi, busto alto, braccia piegate a 90 gradi.',
+    steps: ['Porta un ginocchio all’altezza dell’anca, con la punta del piede in su.', 'Spingilo giù e appoggia l’avampiede sotto il bacino mentre sale l’altro ginocchio.', 'Avanza di poco a ogni passo: conta il ritmo, non la velocità.'],
+    tempo: 'Rapido e regolare, avanzando piano.', breath: 'Respira libero.', feel: 'Flessori dell’anca e polpacci, con braccia e gambe a tempo.',
+    fix: [['Busto all’indietro', 'Resta alto, appena inclinato in avanti.'], ['Appoggio sul tallone', 'Tocca terra con l’avampiede, sotto il bacino.'], ['Braccia ferme', 'Braccio e gamba opposti salgono insieme.']],
+    stop: 'Fastidio al tendine d’Achille o alla tibia: accorcia la distanza o fermati.' },
+  bear: { gear: 'Pavimento libero per 10–15 metri, mani su una superficie non scivolosa.', setup: 'A quattro zampe: mani sotto le spalle, ginocchia sotto le anche e sollevate di pochi centimetri.',
+    steps: ['Avanza insieme la mano destra e il piede sinistro, di un palmo.', 'Poi la mano sinistra e il piede destro, senza far salire il bacino.', 'Arrivato in fondo torna indietro allo stesso modo.'],
+    tempo: 'Passi piccoli e controllati.', breath: 'Respira piano, senza apnea.', feel: 'Spalle, addominali e quadricipiti che lavorano insieme.',
+    fix: [['Bacino alto', 'Ginocchia basse, schiena parallela a terra.'], ['Corpo che ondeggia', 'Immagina un bicchiere d’acqua sulla schiena.'], ['Mano e piede dello stesso lato', 'Sempre opposti: mano destra con piede sinistro.']],
+    stop: 'Dolore ai polsi: appoggia sui pugni chiusi o accorcia la distanza.' },
+  ape: { gear: 'Pavimento libero e non scivoloso, due o tre metri di lato.', setup: 'Accosciato in profondità, piedi larghi quanto le spalle, mani a terra davanti a te.',
+    steps: ['Appoggia le mani a terra di lato, a mezzo metro dai piedi.', 'Carica il peso sulle braccia tese e stacca i piedi con un piccolo salto.', 'Atterra con i piedi accanto alle mani, sempre accosciato, e continua nella stessa direzione.'],
+    tempo: 'Fluido, un passo ogni due secondi.', breath: 'Espira mentre carichi le braccia.', feel: 'Spalle e gambe, con tutto il corpo coordinato.',
+    fix: [['Braccia piegate', 'Tienile tese: il peso passa sopra le spalle.'], ['Atterraggio rumoroso', 'Atterra morbido sulle punte.'], ['Ti alzi tra un passo e l’altro', 'Resta basso per tutta la serie.']],
+    stop: 'Dolore a polsi o ginocchia nell’accosciata: fermati e riprova con passi più piccoli.' },
+  hop: { gear: JGEAR, setup: 'In equilibrio su una gamba, ginocchio appena piegato.',
+    steps: ['Piega leggermente la gamba e salta in avanti di poco: mezzo metro basta.', 'Atterra sulla stessa gamba, prima sull’avampiede e poi sul tallone.', 'Resta fermo due secondi senza toccare con l’altro piede, poi ripeti.'],
+    tempo: 'Salto breve, due secondi di arresto.', breath: 'Espira all’atterraggio.', feel: 'Coscia, gluteo e caviglia della gamba d’appoggio.',
+    fix: [['Ginocchio verso l’interno', 'Accorcia il salto finché atterri in linea.'], ['Busto che si piega', 'Petto alto sopra il piede.'], ['Arresto traballante', 'Conta i due secondi solo quando sei fermo.']],
+    stop: 'Dolore al ginocchio o alla caviglia all’atterraggio: fermati.' },
+  cod: { gear: 'Uno spazio piano di almeno 12 metri e tre segni a terra, a cinque metri l’uno dall’altro.', setup: 'Sul segno centrale, di fianco alla direzione di corsa, piedi larghi e ginocchia piegate.',
+    steps: ['Corri cinque metri verso un lato e tocca la linea con la mano.', 'Cambia direzione e corri dieci metri fino all’altra linea, tocca anche quella.', 'Torna di cinque metri fino al segno centrale, che è l’arrivo.'],
+    tempo: 'Massima velocità con cambi puliti. Nelle settimane di ingresso, all’80%.', breath: 'Respira libero, recupero completo tra le prove.', feel: 'Cosce, glutei e adduttori nei cambi di direzione.',
+    fix: [['Frenata alta', 'Abbassa il bacino prima della linea, con passi corti.'], ['Giro largo', 'Pianta il piede esterno e spingi via nella direzione opposta.'], ['Busto rigido', 'Inclinati verso dove vai.']],
+    stop: 'Recupero completo camminando. Fastidio a ginocchio o inguine: fermati.' },
+  flev: { gear: 'Sbarra per trazioni o anelli, abbastanza alti da non toccare terra.', setup: 'Appeso a braccia tese, presa larga quanto le spalle, scapole attive.',
+    steps: ['Raccogli le ginocchia al petto e spingi la sbarra verso le anche, a braccia tese.', 'Ruota all’indietro finché busto e anche sono orizzontali, a pancia in su.', 'Resta fermo per il tempo indicato, poi scendi lentamente.'],
+    tempo: 'Tenuta ferma, 5–10 secondi.', breath: 'Respiri corti, senza apnea lunga.', feel: 'Dorsali e addominali, con le braccia tese che spingono verso il basso.',
+    fix: [['Gomiti piegati', 'Braccia bloccate: la forza viene dalle spalle.'], ['Anche basse', 'Raccogli di più le ginocchia finché le anche salgono.'], ['Schiena curva', 'Petto aperto, scapole verso il basso.']],
+    stop: 'Fastidio al gomito o alla spalla: accorcia le tenute. Mai fino al cedimento.' },
+  mu: { gear: 'Sbarra per trazioni. Elastico per la versione assistita.', setup: 'Appeso, presa salda poco più larga delle spalle, pollice intorno alla sbarra.',
+    steps: ['Tira in modo esplosivo verso le anche, portando il petto il più in alto possibile.', 'Appena superi la sbarra, porta i gomiti in avanti e il busto sopra le mani.', 'Spingi fino a braccia tese, poi scendi in controllo.'],
+    tempo: 'Salita esplosiva, discesa in tre secondi.', breath: 'Espira nella spinta finale.', feel: 'Dorsali nella tirata, tricipiti e petto nella spinta.',
+    fix: [['Tirata lenta', 'Serve velocità: fermati quando cala.'], ['Un braccio alla volta', 'Sali con le due braccia insieme, anche se più in basso.'], ['Slancio di gambe', 'Gambe unite e ferme: se servono, meglio l’elastico.']],
+    stop: 'Dolore al gomito o al polso nel passaggio sopra la sbarra: torna al pull-up esplosivo.' },
 };
 // One line on what changes in each rung of the ladders.
 const VAR = {
@@ -1199,6 +1309,9 @@ const VAR = {
   'Trazioni assistite con elastico, presa neutra': 'Palmi uno di fronte all’altro, elastico sotto un piede.', 'Trazioni a presa neutra': 'Senza elastico.',
   'Push-up a mani rialzate': 'Mani su un rialzo: più facile.', 'Push-up': 'Mani e piedi a terra.', 'Push-up a piedi rialzati': 'Piedi su un rialzo: più carico su spalle e petto alto.', 'Push-up agli anelli': 'Mani sugli anelli: serve più stabilità.',
   'Rotazioni esterne con elastico': 'Elastico leggero, gomito fermo al fianco.', 'Prone Y a escursione ridotta': 'Braccia a Y sollevate da terra, senza passare sopra la testa.', 'Reverse snow angel': 'Arco completo, dai fianchi a sopra la testa.',
+  'Handstand libero, tentativi': 'Lontano dal muro: stacca, trova l’equilibrio e, se cadi, esci di lato.',
+  'Tuck front lever': 'Ginocchia raccolte al petto.', 'Advanced tuck front lever': 'Schiena piatta e cosce a 90 gradi dal busto.', 'Front lever a una gamba': 'Una gamba tesa, l’altra raccolta.', 'Straddle front lever': 'Gambe tese e divaricate.',
+  'Pull-up esplosivo al petto': 'Tirata veloce fino a toccare la sbarra con il petto.', 'Muscle-up assistito con elastico': 'Elastico sotto i piedi o le ginocchia.', 'Muscle-up': 'Senza assistenza.',
   'Seated compression lift': 'Seduto a terra a gambe tese, mani accanto alle cosce: solleva i talloni e tieni un secondo.', 'Tuck L-sit': 'Ginocchia al petto.', 'L-sit': 'Gambe tese in avanti.',
 };
 const WARM_HOW = ['Camminata veloce, corsa leggera o cyclette, senza affanno.', 'Cerchi con le caviglie, affondi profondi, rotazioni del busto, cerchi con i polsi.', 'Scapular push-up: in plank a braccia tese, avvicina e allontana le scapole senza piegare i gomiti.', 'Su una gamba, inclina il busto in avanti allungando l’altra gamba dietro, con la schiena dritta.', 'Gli stessi movimenti della seduta, più facili e più lenti.'];
@@ -1211,8 +1324,68 @@ const DRILLS = [
 const PHASE_INFO = { ing1: 'Riprendi i gesti con un margine ampio: tecnica, tendini e articolazioni si riabituano.', ing2: 'Riprendi i gesti con un margine ampio: tecnica, tendini e articolazioni si riabituano.', build: 'Più serie e margine più stretto: è la fase che costruisce forza e massa.', power: 'Meno volume e più qualità: forza alta e salti al massimo.', taper: 'Scarico e test: arrivi fresco alle misure.' };
 const RPE_L = ['riposo', 'molto facile', 'facile', 'facile', 'moderata', 'moderata', 'impegnativa', 'dura', 'molto dura', 'quasi massima', 'massima'];
 
+/* ---------- body photos: kept in IndexedDB on this device only, never in the backup, never sent anywhere ---------- */
+const POSES = { fronte: 'Fronte', lato: 'Lato', schiena: 'Schiena' };
+const PHOTO = { list: [], url: {}, ready: false, ok: false };
+const PDB = 'sic-hybrid-photos';
+function pdbOpen() {
+  return new Promise((res, rej) => {
+    let r; try { r = indexedDB.open(PDB, 1); } catch (e) { rej(e); return; }
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('p')) r.result.createObjectStore('p', { keyPath: 'id' }); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(Error('blocked'));
+  });
+}
+async function pdbDo(mode, fn) {
+  const db = await pdbOpen();
+  return new Promise((res, rej) => {
+    let tx; try { tx = db.transaction('p', mode); } catch (e) { db.close(); rej(e); return; }
+    const q = fn(tx.objectStore('p'));
+    tx.oncomplete = () => { db.close(); res(q ? q.result : undefined); };
+    tx.onerror = tx.onabort = () => { db.close(); rej(tx.error || Error('abort')); };
+  });
+}
+// Stored as bytes (ArrayBuffer), which every Safari keeps in IndexedDB; turned back into an image when loaded.
+const photoOk = x => isObj(x) && typeof x.id === 'string' && /^[\w-]{1,40}$/.test(x.id) && !!dateOr(x.date) && !!POSES[x.pose] && x.data instanceof ArrayBuffer && x.data.byteLength > 0 && x.data.byteLength < 8e6;
+function photoUrls() {
+  for (const id of Object.keys(PHOTO.url)) if (!PHOTO.list.some(p => p.id === id)) { URL.revokeObjectURL(PHOTO.url[id]); delete PHOTO.url[id]; }
+  for (const p of PHOTO.list) if (!PHOTO.url[p.id]) PHOTO.url[p.id] = URL.createObjectURL(p.blob);
+}
+async function photosLoad() {
+  if (typeof indexedDB === 'undefined') { PHOTO.ok = false; PHOTO.ready = true; return; }
+  try {
+    const all = await pdbDo('readonly', st => st.getAll());
+    PHOTO.list = (all || []).filter(photoOk).map(x => ({ id: x.id, date: x.date, pose: x.pose, w: int(x.w, 1, 9999, 0), h: int(x.h, 1, 9999, 0), t: num(x.t, 0, 4e12, 0), blob: new Blob([x.data], { type: 'image/jpeg' }) }))
+      .sort((a, b) => a.date.localeCompare(b.date) || a.t - b.t);
+    PHOTO.ok = true; photoUrls();
+  } catch (e) { PHOTO.ok = false; }
+  PHOTO.ready = true;
+}
+// The picture is scaled to at most 1280 px on the long side and stored as JPEG: about 150–300 KB each.
+function shrink(file) {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k)), c = document.createElement('canvas');
+      c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h); URL.revokeObjectURL(u);
+      c.toBlob(b => b ? res({ blob: b, w, h }) : rej(Error('encode')), 'image/jpeg', 0.82);
+    };
+    img.onerror = () => { URL.revokeObjectURL(u); rej(Error('decode')); };
+    img.src = u;
+  });
+}
+async function photoAdd(file, pose) {
+  if (!file || (file.type && !/^image\//.test(file.type)) || file.size > 40e6 || !POSES[pose]) throw Error('type');
+  const { blob, w, h } = await shrink(file), data = await (blob.arrayBuffer ? blob.arrayBuffer() : new Response(blob).arrayBuffer());
+  await pdbDo('readwrite', st => st.put({ id: uid(), date: today(), pose, data, w, h, t: Date.now() }));
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* best effort */ }
+  await photosLoad();
+}
+async function photoDel(id) { await pdbDo('readwrite', st => st.delete(id)); await photosLoad(); }
+async function photosClear() { try { await pdbDo('readwrite', st => st.clear()); } catch (e) { /* nothing stored */ } await photosLoad(); }
+const lastBody = () => [...state.waist.map(x => x.date), ...PHOTO.list.map(p => p.date)].sort().pop() || null;
+
 /* ---------- ui state, icons, small builders ---------- */
-const ui = { route: 'oggi', ci: { s: 'ok', sites: [], acute: false }, pick: null, pickDate: null, pw: null, pt: 'forza', pex: null, cur: null, fin: null, finishing: false, sheet: null, back: null, pending: null, msg: '', dper: 'all', open: {} };
+const ui = { route: 'oggi', ci: { s: 'ok', sites: [], acute: false }, pick: null, pickDate: null, pw: null, pt: 'forza', pex: null, cur: null, fin: null, finishing: false, sheet: null, back: null, pending: null, msg: '', dper: 'all', open: {}, ppose: 'fronte' };
 const ic = (d, s = 24, w = 2) => `<svg aria-hidden="true" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const PATH = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', dash: '<path d="M6 12h12"/>', minus: '<path d="M5 12h14"/>', plus: '<path d="M12 5v14M5 12h14"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', chev: '<path d="M9 5l7 7-7 7"/>',
@@ -1239,6 +1412,8 @@ const mmss = s => Math.floor(s / 60) + ':' + pad(s % 60);
 const planSets = p => p.reduce((a, i) => a + (i.skip ? 0 : i.sets), 0);
 const exName = id => EX[id] ? EX[id].ladder[clamp(state.rungs[id] ?? EX[id].start, 0, EX[id].ladder.length - 1)].n : (JUMP[id]?.n || id);
 const kcOf = i => (i.jump || JUMP[i.ex]) ? 'k-salto' : 'k-forza';
+const jm = id => EX[id] ? EX[id].m : JUMP[id]?.agi ? 'Agilità e coordinazione' : 'Salti e atterraggi';
+const jgoal = i => i.role === 'agi' ? (i.sub ? 'ritmo controllato' : 'veloce e pulito') : i.sub ? 'submassimale' : 'massima qualità';
 function ctxFor(kind, d) {
   const dp = dayPlan(d), same = dp.kind === kind, alt = weekTemplate().find(x => x.kind === kind);
   return { ci: ui.ci.s, sites: ui.ci.sites, acute: ui.ci.acute, light: isLight(dp.week), jumps: (kind === 'A' || kind === 'B') ? (same ? dp.jumps : alt ? alt.jumps : null) : null, reduced: same && dp.reduced };
@@ -1256,7 +1431,7 @@ function exInfo(id, name) {
   const nm = name || exName(id), pid = poseFor(id, nm), g = HOW[id] || {}, cur = e ? clamp(state.rungs[id] ?? e.start, 0, e.ladder.length - 1) : -1;
   const sec = (t, body) => body ? `<section class="gs"><h3>${t}</h3>${body}</section>` : '';
   const fixes = g.fix || (e ? e.err.map(x => [x, '']) : []), hist = e ? historyFor(id, 4) : [];
-  let h = `<div class="gx ${j ? 'k-salto' : 'k-forza'}">${stage(pid, nm)}<h2>${esc(nm)}</h2><p class="muted">${esc(e ? e.m : 'Salti e atterraggi')}</p>`;
+  let h = `<div class="gx ${j ? 'k-salto' : 'k-forza'}">${stage(pid, nm)}<h2>${esc(nm)}</h2><p class="muted">${esc(jm(id))}</p>`;
   h += `<p class="lead">${esc(e ? e.cue : j.cue)}</p>${VAR[nm] && e && e.ladder.length > 1 ? `<p class="muted">Questa variante: ${esc(VAR[nm].charAt(0).toLowerCase() + VAR[nm].slice(1))}</p>` : ''}`;
   h += figure(pid, nm);
   h += sec('Cosa serve', g.gear && `<p>${esc(g.gear)}</p>`);
@@ -1271,10 +1446,10 @@ function exInfo(id, name) {
   if (hist.length) h += sec('Le tue ultime sedute', hist.slice().reverse().map(x => `<div class="pl"><span>${esc(x.date ? fmtShort(x.date) : '—')} <span class="muted">${esc(x.name)}</span></span><b class="nw">${esc(x.vals.join(', '))}</b></div>`).join(''));
   return h + `</div>`;
 }
-const exRows = items => items.map(i => `<button class="lrow" data-a="ex-info" data-k="${esc(i.ex)}" data-n="${esc(i.name)}">${thumb(poseFor(i.ex, i.name), kcOf(i))}<span class="grow1"><b>${esc(i.name)}</b><br><span class="muted">${esc(EX[i.ex]?.m || 'Salti e atterraggi')}</span></span>${CHEV}</button>`).join('');
+const exRows = items => items.map(i => `<button class="lrow" data-a="ex-info" data-k="${esc(i.ex)}" data-n="${esc(i.name)}">${thumb(poseFor(i.ex, i.name), kcOf(i))}<span class="grow1"><b>${esc(i.name)}</b><br><span class="muted">${esc(jm(i.ex))}</span></span>${CHEV}</button>`).join('');
 // Exercise rows of a session: thumbnail, dose and margin; pairs are bracketed together.
 function planRows(plan, meta) {
-  return blocksOf(plan.filter(i => !i.skip)).map(b => `<div class="blk${b.length > 1 ? ' pair' : ''}">${b.length > 1 ? `<span class="pairt">In coppia, ${b[0].sets} giri</span>` : ''}${b.map((i, n) => `<button class="xrow" data-a="ex-info" data-k="${esc(i.ex)}" data-n="${esc(i.name)}">${thumb(poseFor(i.ex, i.name), kcOf(i))}<span class="xt"><b>${esc(i.name)}</b><span class="muted">${i.sets} × ${esc(fmtReps(i))}${i.rir ? `, margine ${esc(i.rir)}` : i.jump ? (i.sub ? ', submassimale' : ', massima qualità') : ''}${meta ? `<br>${b.length > 1 && n === 0 ? 'Senza pausa, poi il secondo' : 'Pausa ' + mmss(i.rest)}` : ''}</span></span>${CHEV}</button>`).join('')}</div>`).join('');
+  return blocksOf(plan.filter(i => !i.skip)).map(b => `<div class="blk${b.length > 1 ? ' pair' : ''}">${b.length > 1 ? `<span class="pairt">In coppia, ${b[0].sets} giri</span>` : ''}${b.map((i, n) => `<button class="xrow" data-a="ex-info" data-k="${esc(i.ex)}" data-n="${esc(i.name)}">${thumb(poseFor(i.ex, i.name), kcOf(i))}<span class="xt"><b>${esc(i.name)}</b><span class="muted">${i.sets} × ${esc(fmtReps(i))}${i.rir ? `, margine ${esc(i.rir)}` : i.jump ? ', ' + jgoal(i) : ''}${meta ? `<br>${b.length > 1 && n === 0 ? 'Senza pausa, poi il secondo' : 'Pausa ' + mmss(i.rest)}` : ''}</span></span>${CHEV}</button>`).join('')}</div>`).join('');
 }
 
 /* ---------- today ---------- */
@@ -1291,7 +1466,7 @@ function strip(t) {
 function checkin() {
   const c = ui.ci, lower = c.sites.some(s => LOWER.includes(s));
   let h = `<div class="lab" id="ciL">Come stai oggi?</div><div class="seg" role="group" aria-labelledby="ciL">` + [['ok', 'Bene'], ['tired', 'Stanco'], ['pain', 'Ho un dolore']].map(([k, l]) => `<button class="segb" data-a="ci" data-k="${k}" aria-pressed="${c.s === k}">${c.s === k ? ICON.checkS : ''}${l}</button>`).join('') + `</div>`;
-  if (c.s === 'tired') h += `<p class="note">Fondamentali a 2 serie, niente salti né esercizi esplosivi.</p>`;
+  if (c.s === 'tired') h += `<p class="note">Fondamentali a 2 serie, niente salti, agilità né esercizi esplosivi.</p>`;
   if (c.s === 'pain') {
     h += `<div class="lab">Dove?</div><div class="chips">` + Object.entries(SITES).map(([k, l]) => `<button class="chip" data-a="ci-site" data-k="${k}" aria-pressed="${c.sites.includes(k)}">${c.sites.includes(k) ? ICON.checkS : ''}${l}</button>`).join('') + `</div>`;
     h += `<div class="lab">È acuto, c’è gonfiore o zoppichi?</div><div class="seg two"><button class="segb" data-a="ci-acute" data-k="0" aria-pressed="${!c.acute}">No, è lieve</button><button class="segb" data-a="ci-acute" data-k="1" aria-pressed="${c.acute}">Sì</button></div>`;
@@ -1332,6 +1507,9 @@ function vOggi() {
   const dp = dayPlan(t), w = dp.week, k = ui.pick || dp.kind, onDay = state.sessions.filter(s => s.date === t), did = onDay.find(s => s.kind === k);
   const sub = rw < 1 ? `Il ciclo inizia ${fmtLong(p.start).toLowerCase()}` : rw > 12 ? 'Ciclo completato' : `Settimana ${w} di 12, ${PHASE[phaseOf(w)]}${isLight(w) ? ', leggera' : ''}`;
   h += title(KIND[k], sub, fmtLong(t)) + notes + strip(t);
+  if (state.news) h += card(`<h2>Novità della versione 2.3</h2><p>Il piano ora punta all’atleta completo. La seduta C si apre con un blocco di agilità e coordinazione. Le skill sono attive: front lever dalla settimana 3, muscle-up quando arrivi ai pull-up con pausa. In Progressi c’è la scheda Corpo, con giro vita e foto.</p><p class="muted">Skill e agilità si spengono in Altro.</p><div class="row">${btn('Ho capito', 'news-ok')}</div>`, 'k-forza tint');
+  const lb = lastBody();
+  if (rw >= 1 && (PHOTO.ready || !PHOTO.ok) && (!lb || diffDays(lb, t) >= 28) && (!state.bodyNo || diffDays(state.bodyNo, t) >= 7)) h += card(`<h2>Foto e giro vita del mese</h2><p>Tre foto, di fronte, di lato e di schiena, e il giro vita: mostrano il fisico che cambia meglio della bilancia.</p><div class="row">${btn('Apri la scheda Corpo', 'body-go')}${btn('Non ora', 'body-no', { cls: 'ghost' })}</div>`, 'k-mob tint');
   if (rw < 1) h += card(`<p>Puoi aspettare il lunedì di inizio oppure partire adesso: in quel caso il ciclo comincia da questa settimana.</p><div class="row">${btn('Comincia da questa settimana', 'start-now')}</div>`);
   if (rw > 12) h += card(`<p><b>Dodici settimane fatte.</b> Per mantenere bastano due sedute a settimana con i fondamentali a 2 serie sulla difficoltà raggiunta, una micro-dose di salti e una o due uscite aerobiche.</p><div class="row">${btn('Inizia un nuovo ciclo da lunedì', 'new-cycle')}</div>`);
   if (did) {
@@ -1380,10 +1558,10 @@ function vSet(s, st) {
   initStep(s, st);
   const cur = st[s.cur], it = s.plan[cur.p], logs = s.log.filter(l => l.p === cur.p), last = lastFor(it.ex, s.id), active = s.plan.filter(i => !i.skip), kc = kcOf(it);
   const pills = Array.from({ length: it.sets }, (_, i) => { const l = logs.find(x => x.s === i); return l ? `<span class="pill done">${ICON.checkS}${l.v}${it.hold ? ' s' : ''}</span>` : i === cur.s ? `<span class="pill cur">Serie ${i + 1}</span>` : `<span class="pill">Serie ${i + 1}</span>`; }).join('');
-  const goal = it.jump ? (it.sub ? 'Submassimali: resta sotto il tuo massimo' : 'Massima qualità: fermati se l’altezza cala') : `margine ${esc(it.rir)}`;
+  const goal = it.role === 'agi' ? (it.sub ? 'Ritmo controllato: prima la tecnica, poi la velocità' : 'Veloce ma pulito: fermati se rallenti o perdi il controllo') : it.jump ? (it.sub ? 'Submassimali: resta sotto il tuo massimo' : 'Massima qualità: fermati se l’altezza cala') : `margine ${esc(it.rir)}`;
   let h = wbar(s, `Esercizio ${active.indexOf(it) + 1} di ${active.length}`);
   h += `<div class="mob">${stage(poseFor(it.ex, it.name), it.name)}</div>`;
-  h += `<h1>${esc(it.name)}</h1><div class="row between nomt"><span class="sub">${it.load != null ? `Carico ${it.load} kg` : esc(EX[it.ex]?.m || 'Salti e atterraggi')}</span><span class="row tight">${btn('Tecnica', 'tech', { cls: 'sm mob' })}${btn(it.jump ? 'Opzioni' : 'Variante', 'variant', { cls: 'sm' })}</span></div>`;
+  h += `<h1>${esc(it.name)}</h1><div class="row between nomt"><span class="sub">${it.load != null ? `Carico ${nf(it.load)} kg` : esc(jm(it.ex))}</span><span class="row tight">${btn('Tecnica', 'tech', { cls: 'sm mob' })}${btn(it.jump ? 'Opzioni' : 'Variante', 'variant', { cls: 'sm' })}</span></div>`;
   h += `<div class="two"><div class="card mini"><span class="muted">Obiettivo</span><b>${esc(fmtReps(it))}</b><span class="muted">${goal}</span></div><div class="card mini"><span class="muted">Ultima volta</span><b>${last ? esc(last.vals.join(', ')) : 'Prima volta'}</b><span class="muted">${last ? esc((last.name !== it.name ? last.name : last.load != null ? `con ${last.load} kg` : last.date ? fmtShort(last.date) : '')) : 'nessun dato'}</span></div></div>`;
   h += `<div class="pills">${pills}</div>`;
   if (it.jump) h += `<div class="jbox"><div class="num big">${it.hi}</div><div class="muted">${esc(it.unit)}${it.side && it.unit !== 'per lato' ? ' per lato' : ''}</div><p class="note mob">${esc(JUMP[it.ex]?.cue || '')}</p></div>`;
@@ -1448,12 +1626,12 @@ let chartN = 0;
 function lineChart(rows, unit) {
   if (rows.length < 2) return bars(rows, unit);
   const W = 300, H = 96, vs = rows.map(r => r.v), max = Math.max(...vs), min = Math.min(...vs), span = (max - min) || 1, n = rows.length, x = i => (i + 0.5) * W / n, y = v => 12 + (H - 26) * (1 - (v - min) / span), P = rows.map((r, i) => [x(i), y(r.v)]), id = 'lg' + (++chartN);
-  return `<div class="chart" role="img" aria-label="${esc(rows.map(r => r.l + ': ' + r.v + unit).join('; '))}"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="ga"/><stop offset="1" class="gb"/></linearGradient></defs><path fill="url(#${id})" d="M${pts(P).replace(/ /g, ' L')} L${x(n - 1).toFixed(1)},${H} L${x(0).toFixed(1)},${H} Z"/><polyline class="ln" points="${pts(P)}"/>${P.map((q, i) => `<circle class="${i === n - 1 ? 'pd last' : 'pd'}" cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${i === n - 1 ? 4.5 : 3}"/>`).join('')}</svg><div class="cx">${rows.map((r, i) => `<span${i === n - 1 ? ' class="last"' : ''}><b>${r.v}</b>${esc(r.l)}</span>`).join('')}</div></div>`;
+  return `<div class="chart" role="img" aria-label="${esc(rows.map(r => r.l + ': ' + nf(r.v) + unit).join('; '))}"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="ga"/><stop offset="1" class="gb"/></linearGradient></defs><path fill="url(#${id})" d="M${pts(P).replace(/ /g, ' L')} L${x(n - 1).toFixed(1)},${H} L${x(0).toFixed(1)},${H} Z"/><polyline class="ln" points="${pts(P)}"/>${P.map((q, i) => `<circle class="${i === n - 1 ? 'pd last' : 'pd'}" cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${i === n - 1 ? 4.5 : 3}"/>`).join('')}</svg><div class="cx">${rows.map((r, i) => `<span${i === n - 1 ? ' class="last"' : ''}><b>${nf(r.v)}</b>${esc(r.l)}</span>`).join('')}</div></div>`;
 }
 const ringSvg = p => { const c = 2 * Math.PI * 26; return `<svg class="rg" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle class="rt" cx="32" cy="32" r="26"/><circle class="rp" cx="32" cy="32" r="26" transform="rotate(-90 32 32)" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - clamp(p, 0, 1))).toFixed(1)}"/></svg>`; };
 function vProgressi() {
-  const t = today(), tabs = [['forza', 'Forza'], ['salto', 'Salto'], ['carico', 'Carico'], ['diario', 'Diario']];
-  let h = title('Progressi') + `<div class="seg four" role="group" aria-label="Cosa vuoi vedere">${tabs.map(([k, l]) => `<button class="segb" data-a="pt" data-k="${k}" aria-pressed="${ui.pt === k}">${l}</button>`).join('')}</div>`;
+  const t = today(), tabs = [['forza', 'Forza'], ['salto', 'Salto'], ['corpo', 'Corpo'], ['carico', 'Carico'], ['diario', 'Diario']];
+  let h = title('Progressi') + `<div class="seg four five" role="group" aria-label="Cosa vuoi vedere">${tabs.map(([k, l]) => `<button class="segb" data-a="pt" data-k="${k}" aria-pressed="${ui.pt === k}">${l}</button>`).join('')}</div>`;
   if (ui.pt === 'forza') {
     const ids = Object.keys(EX).filter(id => historyFor(id, 1).length);
     h += `<div class="duo">`;
@@ -1470,10 +1648,15 @@ function vProgressi() {
   if (ui.pt === 'salto') {
     const tests = state.tests.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')), MET = { cmj: 'Salto da fermo', appr: 'Salto con rincorsa' };
     const trend = state.tests.filter(x => x.metric === 'cmj' && typeof x.value === 'number' && x.date).sort((a, b) => a.date.localeCompare(b.date)).slice(-6);
-    h += `<div class="duo"><div>` + card(`<h2>Nuova misura</h2><p class="muted">Altezza toccata in salto meno altezza toccata da fermo, in centimetri. Tre tentativi ben recuperati, registra il migliore.</p><div class="two"><label class="field">Da fermo, cm<input type="number" inputmode="decimal" min="0" max="150" id="tCmj"></label><label class="field">Con rincorsa, cm<input type="number" inputmode="decimal" min="0" max="150" id="tAppr"></label></div><div class="row">${btn('Aggiungi misura', 'test-add')}</div>`, 'k-salto');
+    h += `<div class="duo">` + card(`<h2>Nuova misura</h2><p class="muted">Altezza toccata in salto meno altezza toccata da fermo, in centimetri. Tre tentativi ben recuperati, registra il migliore.</p><div class="two"><label class="field">Da fermo, cm<input type="number" inputmode="decimal" min="0" max="150" id="tCmj"></label><label class="field">Con rincorsa, cm<input type="number" inputmode="decimal" min="0" max="150" id="tAppr"></label></div><div class="row">${btn('Aggiungi misura', 'test-add')}</div>`, 'k-salto');
     h += card((trend.length >= 2 ? `<h2>Salto da fermo</h2>${lineChart(trend.map(x => ({ v: x.value, l: fmtShort(x.date) })), ' cm')}` : '') + (tests.length ? tests.map(x => `<button class="lrow" data-a="test-ask" data-k="${state.tests.indexOf(x)}"><span class="grow1">${esc(MET[x.metric] || x.metric)}</span><span class="nw"><b>${esc(x.value)}</b> <span class="muted">${esc(x.date ? fmtShort(x.date) : x.label || '')}</span></span></button>`).join('') + '<p class="muted">Tocca una misura per eliminarla.</p>' : '<p class="muted">Primo test consigliato a fine settimana 3, poi alla 12.</p>'), 'k-salto' + (tests.length ? ' flush' : '')) + `</div>`;
-    const ws = state.weights.slice().sort((a, b) => b.date.localeCompare(a.date)), old = ws.find(x => diffDays(x.date, ws[0]?.date || t) >= 14);
-    h += card(`<h2>Peso corporeo</h2><div class="row bot"><label class="field grow1 nomt">Chili<input type="number" inputmode="decimal" min="20" max="250" step="0.1" id="wKg"></label>${btn('Aggiungi', 'weight-add')}</div>${ws.slice(0, 5).map(x => `<button class="lrow" data-a="weight-ask" data-k="${esc(x.date)}"><span class="grow1">${esc(fmtShort(x.date))}</span><b>${x.kg} kg</b></button>`).join('')}${old && (old.kg - ws[0].kg) / old.kg > 0.01 ? `<p class="note">Peso in calo di ${(old.kg - ws[0].kg).toFixed(1)} kg in due settimane. Se non è voluto, mangia di più.</p>` : ''}`, 'k-mob') + `</div>`;
+  }
+  if (ui.pt === 'corpo') {
+    const ws = state.weights.slice().sort((a, b) => b.date.localeCompare(a.date)), old = ws.find(x => diffDays(x.date, ws[0]?.date || t) >= 14), wa = state.waist.slice().sort((a, b) => b.date.localeCompare(a.date));
+    const trend = (rows, f) => rows.slice(0, 6).reverse().map(x => ({ v: f(x), l: fmtShort(x.date) })), hint = n => n ? '<p class="muted">Tocca una misura per eliminarla.</p>' : '';
+    let left = card(`<h2>Peso corporeo</h2><p class="muted">Una volta a settimana, al mattino, alla stessa ora.</p><div class="row bot"><label class="field grow1 nomt">Chili<input type="number" inputmode="decimal" min="20" max="250" step="0.1" id="wKg"></label>${btn('Aggiungi', 'weight-add')}</div>${ws.length >= 2 ? lineChart(trend(ws, x => x.kg), ' kg') : ''}${ws.slice(0, 5).map(x => `<button class="lrow" data-a="weight-ask" data-k="${esc(x.date)}"><span class="grow1">${esc(fmtShort(x.date))}</span><b>${nf(x.kg)} kg</b></button>`).join('')}${hint(ws.length)}${old && (old.kg - ws[0].kg) / old.kg > 0.01 ? `<p class="note">Peso in calo di ${nf((old.kg - ws[0].kg).toFixed(1))} kg in due settimane. Se non è voluto, mangia di più.</p>` : ''}`, 'k-mob');
+    left += card(`<h2>Giro vita</h2><p class="muted">All’altezza dell’ombelico, a fine espirazione, una volta al mese.</p><div class="row bot"><label class="field grow1 nomt">Centimetri<input type="number" inputmode="decimal" min="40" max="200" step="0.5" id="wCm"></label>${btn('Aggiungi', 'waist-add')}</div>${wa.length >= 2 ? lineChart(trend(wa, x => x.cm), ' cm') : ''}${wa.slice(0, 5).map(x => `<button class="lrow" data-a="waist-ask" data-k="${esc(x.date)}"><span class="grow1">${esc(fmtShort(x.date))}</span><b>${nf(x.cm)} cm</b></button>`).join('')}${hint(wa.length)}${bodyNote()}`, 'k-mob');
+    h += `<div class="duo"><div>${left}</div><div>${photoCard()}</div></div>`;
   }
   if (ui.pt === 'carico') {
     const rows = []; for (let i = 5; i >= 0; i--) { const mon = addDays(monday(t), -7 * i), wl = weekLoad(mon); rows.push({ v: Math.round(wl.load), l: fmtShort(mon), min: wl.min, n: wl.n }); }
@@ -1488,8 +1671,33 @@ function vProgressi() {
   }
   return wrap('progressi', h);
 }
+// Waist against weight over at least three weeks: the waist says whether the new kilos are the wanted ones.
+function bodyNote() {
+  const by = a => a.slice().sort((x, y) => x.date.localeCompare(y.date)), wa = by(state.waist), last = wa[wa.length - 1]; if (!last) return '';
+  const ref = wa.slice().reverse().find(x => diffDays(x.date, last.date) >= 21); if (!ref) return '';
+  const dw = Math.round((last.cm - ref.cm) * 10) / 10, wk = Math.round(diffDays(ref.date, last.date) / 7), kg = by(state.weights), near = d => kg.filter(x => Math.abs(diffDays(x.date, d)) <= 7).pop();
+  const k0 = near(ref.date), k1 = near(last.date), dk = k0 && k1 && k0 !== k1 ? Math.round((k1.kg - k0.kg) * 10) / 10 : null, f = v => String(Math.abs(v)).replace('.', ',');
+  if (dw >= 1.5) return `<p class="note">Vita più larga di ${f(dw)} cm in ${wk} settimane. Se non è voluto, mangia un po’ meno.</p>`;
+  if (dk != null && dk >= 0.5 && dw <= 0.5) return `<p class="note">Peso su di ${f(dk)} kg con la vita ferma: è il segnale che cerchi, probabilmente muscolo.</p>`;
+  if (dw <= -1) return `<p class="note">Vita più stretta di ${f(dw)} cm in ${wk} settimane.${dk != null && dk <= -2 ? ' Il peso scende in fretta: controlla che forza e salto non calino.' : ''}</p>`;
+  return '';
+}
+function photoCard() {
+  const pose = POSES[ui.ppose] ? ui.ppose : 'fronte', pl = POSES[pose].toLowerCase(); let h = `<h2>Foto</h2>`;
+  if (!PHOTO.ready) return card(h + '<p class="muted">Caricamento delle foto.</p>', 'k-mob');
+  if (!PHOTO.ok) return card(h + '<p class="muted">Qui le foto non sono disponibili perché il browser non permette di salvarle. Nell’app aggiunta alla schermata Home funzionano.</p>', 'k-mob');
+  const ps = PHOTO.list.filter(p => p.pose === pose), a = ps[0], b = ps[ps.length - 1];
+  const fig = (p, l) => `<figure class="ph"><img src="${PHOTO.url[p.id]}" alt="${esc(`Foto ${POSES[p.pose].toLowerCase()} del ${fmtDate(p.date)}`)}"><figcaption><b>${l}</b> ${esc(fmtShort(p.date))}</figcaption></figure>`;
+  h += `<div class="seg" role="group" aria-label="Posa">${Object.entries(POSES).map(([k, l]) => `<button class="segb" data-a="ppose" data-k="${k}" aria-pressed="${pose === k}">${l}</button>`).join('')}</div>`;
+  if (ps.length >= 2) { const wk = Math.round(diffDays(a.date, b.date) / 7); h += `<div class="phc">${fig(a, 'Prima')}${fig(b, 'Adesso')}</div><p class="muted">${wk >= 1 ? `${wk} ${wk === 1 ? 'settimana' : 'settimane'} tra le due foto.` : 'Foto della stessa settimana.'}</p>`; }
+  else if (ps.length === 1) h += `<div class="phc one">${fig(a, 'Prima')}</div><p class="muted">Il confronto compare dalla seconda foto di ${pl}.</p>`;
+  else h += `<p class="muted">Ancora nessuna foto di ${pl}.</p>`;
+  h += `<div class="stack">${btn(`Aggiungi una foto di ${pl}`, 'photo-pick', { cls: 'pri' })}</div><p class="note">Stessa luce e stessa ora, meglio al mattino. Telefono all’altezza del petto, a circa due metri, posa rilassata.</p>`;
+  if (PHOTO.list.length) h += `<p class="lab">Tutte le foto</p><div class="pg">${PHOTO.list.slice().reverse().map(p => `<button class="ptile" data-a="photo-open" data-k="${esc(p.id)}" aria-label="${esc(`Apri la foto ${POSES[p.pose].toLowerCase()} del ${fmtDate(p.date)}`)}"><img src="${PHOTO.url[p.id]}" alt=""><span>${esc(POSES[p.pose])}, ${esc(fmtShort(p.date))}</span></button>`).join('')}</div>`;
+  return card(h + `<p class="muted">Le foto restano solo su questo dispositivo: non finiscono nel backup e non vengono inviate a nessuno.</p>`, 'k-mob');
+}
 function sessSheet(s) {
-  const rows = s.plan.map((it, p) => { const l = s.log.filter(x => x.p === p).sort((a, b) => a.s - b.s); return `<div class="pl"><span>${esc(it.name)}${it.load != null ? ` <span class="muted">${it.load} kg</span>` : ''}</span><span class="nw">${l.length ? esc(l.map(x => x.v).join(', ')) : '<span class="muted">—</span>'}</span></div>`; }).join('');
+  const rows = s.plan.map((it, p) => { const l = s.log.filter(x => x.p === p).sort((a, b) => a.s - b.s); return `<div class="pl"><span>${esc(it.name)}${it.load != null ? ` <span class="muted">${nf(it.load)} kg</span>` : ''}</span><span class="nw">${l.length ? esc(l.map(x => x.v).join(', ')) : '<span class="muted">—</span>'}</span></div>`; }).join('');
   const leg = s.legacy && Object.keys(s.legacy).length ? `<p class="muted">Appunti della versione 1</p>${Object.entries(s.legacy).map(([k, v]) => `<div class="pl"><span>${esc(k)}</span><span>${esc(v)}</span></div>`).join('')}` : '';
   return `<div class="row tight nomt">${kb(s.kind)}<span class="grow1"><h2 class="nomt">${esc(KIND[s.kind])}</h2><span class="muted">${esc(s.date ? fmtLong(s.date) : 'Data sconosciuta')}${s.week ? `, settimana ${s.week}` : ''}${s.status === 'skipped' ? ', saltata' : s.status === 'partial' ? ', parziale' : ''}</span></span></div>` +
     (s.status !== 'skipped' ? `<div class="stats end"><div><b class="num">${s.dur ?? '—'}</b><span>minuti</span></div><div><b class="num">${s.rpe ?? '—'}</b><span>fatica su 10</span></div>${s.plan.length ? `<div><b class="num">${s.log.length}</b><span>serie</span></div>` : ''}</div>` : '') +
@@ -1523,24 +1731,25 @@ function vAltro() {
   const p = state.profile;
   let h = title('Altro') + `<div class="cardcols">`;
   h += card(`<h2>Calendario</h2><label class="field">Lunedì di inizio del ciclo<input type="date" data-c="start" value="${esc(p.start)}"></label><div class="lab">Allenamenti di squadra</div>${dayChips()}${matchSel()}${toggle('micro', 'Micro-dose di salti con la squadra', 'Dodici salti di qualità, mai nei due giorni prima della partita.')}<div class="row end">${btn('Inizia un nuovo ciclo', 'cycle-ask', { cls: 'ghost' })}</div>`);
-  h += card(`<h2>Allenamento</h2>${toggle('pairs', 'Serie in coppia', 'Due esercizi alternati con un solo recupero. Disattiva per le serie classiche.')}${toggle('skill', 'Handstand all’inizio della seduta C', 'Tre tenute facoltative, senza arrivare al cedimento.')}${toggle('sound', 'Suono a fine recupero', 'Funziona con l’app in primo piano e la suoneria attiva.')}<label class="field">Tema<select data-c="theme">${[['auto', 'Come il telefono'], ['dark', 'Scuro'], ['light', 'Chiaro']].map(([k, l]) => `<option value="${k}"${p.theme === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`);
-  h += card(`<h2>Guida</h2>${navRow('book', 'Esercizi e muscoli', 'ex-list', 'all')}${[['piano', 'Come funziona il piano', 'piano'], ['sicurezza', 'Check-in e segnali d’allarme', 'shield'], ['recupero', 'Alimentazione e recupero', 'leaf'], ['install', 'Installazione su iPhone', 'phone'], ['fonti', 'Fonti', 'link']].map(([k, l, i]) => navRow(i, l, 'guide', k)).join('')}`, 'flush');
-  h += card(`<h2>Backup</h2><p class="muted">I dati restano su questo dispositivo e non vengono inviati da nessuna parte. Ultimo backup: ${state.lastExport ? esc(fmtShort(state.lastExport)) : 'mai'}.</p><div class="row">${btn('Esporta', 'export')}${btn('Importa', 'import-pick')}</div><p class="muted">L’importazione accetta anche i backup della versione 1.</p>`);
+  h += card(`<h2>Allenamento</h2>${toggle('pairs', 'Serie in coppia', 'Due esercizi alternati con un solo recupero. Disattiva per le serie classiche.')}${toggle('agi', 'Agilità e coordinazione', 'Il blocco che apre la seduta C: skip, quadrupedie, atterraggi e cambi di direzione.')}${toggle('skill', 'Skill', 'Verticale nella seduta C, front lever dalla settimana 3, muscle-up quando arrivi ai pull-up con pausa. Tre tenute o serie, mai al cedimento.')}${toggle('sound', 'Suono a fine recupero', 'Funziona con l’app in primo piano e la suoneria attiva.')}<label class="field">Tema<select data-c="theme">${[['auto', 'Come il telefono'], ['dark', 'Scuro'], ['light', 'Chiaro']].map(([k, l]) => `<option value="${k}"${p.theme === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`);
+  h += card(`<h2>Guida</h2>${navRow('book', 'Esercizi e muscoli', 'ex-list', 'all')}${[['obiettivo', 'L’obiettivo', 'forza'], ['piano', 'Come funziona il piano', 'piano'], ['sicurezza', 'Check-in e segnali d’allarme', 'shield'], ['recupero', 'Alimentazione e recupero', 'leaf'], ['install', 'Installazione su iPhone', 'phone'], ['fonti', 'Fonti', 'link']].map(([k, l, i]) => navRow(i, l, 'guide', k)).join('')}`, 'flush');
+  h += card(`<h2>Backup</h2><p class="muted">I dati restano su questo dispositivo e non vengono inviati da nessuna parte. Ultimo backup: ${state.lastExport ? esc(fmtShort(state.lastExport)) : 'mai'}.</p><div class="row">${btn('Esporta', 'export')}${btn('Importa', 'import-pick')}</div><p class="muted">L’importazione accetta anche i backup della versione 1. Le foto non sono nel backup: restano solo su questo dispositivo.</p>`);
   h += card(`<h2>Dati</h2><p class="muted">Versione ${VERSION}. ${state.sessions.length} sedute salvate.</p><div class="row">${btn('Cancella tutti i dati', 'reset-ask', { cls: 'ghost danger' })}</div>`);
   return wrap('altro', h + `</div>`);
 }
 const GUIDE = {
-  piano: () => `<h2>Come funziona il piano</h2><p>Tre sedute di forza a settimana (A, B e C), due con i salti, più due uscite aerobiche. Dodici settimane: tre di ingresso, quattro di costruzione, quattro di forza e potenza, una di taper con i test.</p><p><b>Margine.</b> È il numero di ripetizioni che avresti ancora potuto fare. Ogni fase indica il margine da tenere; il cedimento non serve mai.</p><p><b>Progressione.</b> Quando tutte le serie arrivano al tetto dell’intervallo con margine di almeno 2 in due sedute consecutive, l’app propone il gradino successivo. Decidi tu se accettare.</p><p><b>Settimana leggera.</b> Non è fissa. L’app la propone dopo due check-in da stanco in sette giorni, con ripetizioni in calo in due sedute consecutive o dopo dieci giorni di pausa.</p><p><b>Coppie.</b> Due esercizi che non si disturbano, alternati con un solo recupero: tra due serie dello stesso esercizio passano comunque più di due minuti.</p><p><b>Salti.</b> Sempre da fresco, su una superficie piana e non scivolosa. Fermati quando l’altezza o la qualità calano.</p><p><b>Correzioni.</b> Dal diario puoi correggere ripetizioni, margine, durata, fatica e data di una seduta già salvata. La scheda prescritta quel giorno non cambia.</p><p><b>Cicli.</b> Finite le dodici settimane ne inizi uno nuovo. Quello concluso resta nel diario con il suo riepilogo e i gradini raggiunti si conservano.</p>`,
-  sicurezza: () => `<h2>Check-in e segnali d’allarme</h2><p><b>Bene.</b> Seduta piena.</p><p><b>Stanco.</b> Fondamentali a 2 serie, niente salti né esercizi esplosivi.</p><p><b>Dolore lieve e localizzato.</b> Escono gli esercizi di quella zona; con dolore a gambe o schiena escono anche i salti.</p><p><b>Dolore acuto, gonfiore, zoppia, dolore notturno o in aumento.</b> Ferma quella zona e fatti valutare da un medico o un fisioterapista. Non cercare alternative più leggere per la stessa zona.</p><div class="banner bad"><b>Dolore al petto, svenimento o difficoltà respiratoria insolita:</b> interrompi subito e cerca assistenza medica.</div><p class="muted">Questa app è una guida di allenamento per un adulto sano. Non sostituisce la valutazione di un medico, di un fisioterapista o di un preparatore.</p>`,
-  recupero: () => `<h2>Alimentazione e recupero</h2><p>Proteine indicative: 1,6–2,0 grammi per chilo di peso al giorno. Carboidrati in proporzione all’attività. Nessun deficit calorico: se vuoi aumentare la massa serve un leggero surplus.</p><p>Controlla il peso una volta a settimana, alla stessa ora. Un calo non voluto è il primo segnale che stai mangiando troppo poco.</p><p>Sonno: sette ore o più. Almeno un giorno di riposo completo a settimana.</p><p>Corsa e forza nello stesso giorno: almeno tre ore di distanza, prima la priorità del giorno.</p><p class="muted">Indicazioni generali, non una prescrizione personale.</p>`,
-  install: () => `<h2>Installazione su iPhone</h2><p>Apri l’indirizzo dell’app in Safari, tocca Condividi e poi «Aggiungi alla schermata Home». L’app si apre a tutto schermo, funziona senza rete e conserva i dati.</p><p>Limiti di iOS: nessuna vibrazione e nessun avviso a schermo bloccato. Per questo durante la seduta lo schermo resta acceso.</p><p>I dati vivono solo su questo dispositivo: esporta un backup ogni due settimane, o prima di cambiare telefono.</p>`,
+  obiettivo: () => `<h2>L’obiettivo</h2><p>Diventare un atleta completo: forte per il proprio peso, esplosivo, veloce, agile, padrone del corpo e con il fiato per durare. Il fisico che ne viene fuori è asciutto e definito, non da bodybuilder.</p><p><b>Forza relativa.</b> Le scale di progressione a corpo libero, fino alle versioni zavorrate.</p><p><b>Esplosività.</b> Salti e push-up esplosivi nelle sedute A, B e C, sempre da fresco.</p><p><b>Velocità e agilità.</b> Il blocco che apre la seduta C e le accelerazioni nella fase di potenza.</p><p><b>Controllo del corpo.</b> Verticale, L-sit, front lever e muscle-up: si sbloccano quando la base c’è.</p><p><b>Resistenza.</b> Due uscite aerobiche a settimana, con le ripetute dalla settimana 6.</p><p><b>Fisico asciutto.</b> Lo fanno soprattutto alimentazione e costanza: vedi «Alimentazione e recupero».</p><p><b>Come leggere i progressi.</b> Ripetizioni e gradini nella scheda Forza, centimetri nella scheda Salto, peso, giro vita e foto nella scheda Corpo. In dodici settimane si vede la forza, in un anno il fisico.</p><p><b>Pallavolo.</b> È facoltativa. Se torni ad allenarti con la squadra, segna i giorni in Altro e il piano si adatta.</p>`,
+  piano: () => `<h2>Come funziona il piano</h2><p>Tre sedute a settimana: A e B con i salti, C con il blocco di agilità e coordinazione. In più due uscite aerobiche e una seduta di mobilità. Dodici settimane: tre di ingresso, quattro di costruzione, quattro di forza e potenza, una di taper con i test.</p><p><b>Margine.</b> È il numero di ripetizioni che avresti ancora potuto fare. Ogni fase indica il margine da tenere; il cedimento non serve mai.</p><p><b>Progressione.</b> Quando tutte le serie arrivano al tetto dell’intervallo con margine di almeno 2 in due sedute consecutive, l’app propone il gradino successivo. Decidi tu se accettare.</p><p><b>Skill.</b> All’inizio della seduta, tre tenute o tre serie brevi. Front lever in A dalla settimana 3; muscle-up in B quando il gradino in uso dei pull-up è quello con pausa; verticale in C.</p><p><b>Agilità.</b> Skip, bear crawl, passo della scimmia, saltelli su una gamba e navetta 5-10-5. Nelle prime tre settimane a ritmo controllato, poi veloce ma pulito.</p><p><b>Settimana leggera.</b> Non è fissa. L’app la propone dopo due check-in da stanco in sette giorni, con ripetizioni in calo in due sedute consecutive o dopo dieci giorni di pausa.</p><p><b>Coppie.</b> Due esercizi che non si disturbano, alternati con un solo recupero: tra due serie dello stesso esercizio passano comunque più di due minuti.</p><p><b>Salti e scatti.</b> Sempre da fresco, su una superficie piana e non scivolosa. Fermati quando l’altezza, la velocità o la qualità calano.</p><p><b>Correzioni.</b> Dal diario puoi correggere ripetizioni, margine, durata, fatica e data di una seduta già salvata. La scheda prescritta quel giorno non cambia.</p><p><b>Cicli.</b> Finite le dodici settimane ne inizi uno nuovo. Quello concluso resta nel diario con il suo riepilogo e i gradini raggiunti si conservano.</p>`,
+  sicurezza: () => `<h2>Check-in e segnali d’allarme</h2><p><b>Bene.</b> Seduta piena.</p><p><b>Stanco.</b> Fondamentali a 2 serie, niente salti, agilità né esercizi esplosivi.</p><p><b>Dolore lieve e localizzato.</b> Escono gli esercizi di quella zona, compresi salti e agilità che la caricano.</p><p><b>Dolore acuto, gonfiore, zoppia, dolore notturno o in aumento.</b> Ferma quella zona e fatti valutare da un medico o un fisioterapista. Non cercare alternative più leggere per la stessa zona.</p><div class="banner bad"><b>Dolore al petto, svenimento o difficoltà respiratoria insolita:</b> interrompi subito e cerca assistenza medica.</div><p class="muted">Questa app è una guida di allenamento per un adulto sano. Non sostituisce la valutazione di un medico, di un fisioterapista o di un preparatore.</p>`,
+  recupero: () => `<h2>Alimentazione e recupero</h2><p><b>Per un fisico asciutto e reattivo</b> mangia quanto consumi, o appena di più nei periodi in cui vuoi crescere. Niente diete drastiche: tolgono forza e salto.</p><p>Proteine indicative: 1,6–2,0 grammi per chilo di peso al giorno. Carboidrati in proporzione all’attività, di più nei giorni con salti e agilità.</p><p><b>Come capire se va bene.</b> Peso una volta a settimana, giro vita e foto una volta al mese. Peso fermo o in leggera salita con la vita ferma: stai mettendo muscolo. Vita che cresce più in fretta della forza: stai mangiando troppo. Peso in calo non voluto: troppo poco.</p><p>Sonno: sette ore o più. Almeno un giorno di riposo completo a settimana.</p><p>Corsa e forza nello stesso giorno: almeno tre ore di distanza, prima la priorità del giorno.</p><p class="muted">Indicazioni generali, non una prescrizione personale.</p>`,
+  install: () => `<h2>Installazione su iPhone</h2><p>Apri l’indirizzo dell’app in Safari, tocca Condividi e poi «Aggiungi alla schermata Home». L’app si apre a tutto schermo, funziona senza rete e conserva i dati.</p><p>Limiti di iOS: nessuna vibrazione e nessun avviso a schermo bloccato. Per questo durante la seduta lo schermo resta acceso.</p><p>I dati vivono solo su questo dispositivo: esporta un backup ogni due settimane, o prima di cambiare telefono.</p><p>Le foto della scheda Corpo restano nell’app e non sono nel backup. Se rimuovi l’app dalla schermata Home si perdono: salva anche nel rullino quelle a cui tieni.</p>`,
   fonti: () => `<h2>Fonti</h2><p class="muted">La struttura delle dodici settimane è una scelta di programmazione. I collegamenti richiedono la rete.</p>${SOURCES.map(([l, u]) => `<a class="lrow" href="${u}" target="_blank" rel="noopener"><span class="grow1">${l}</span>${CHEV}</a>`).join('')}`,
 };
 function vOnboard() {
   const p = state.profile, feat = (b, t, d) => `<div class="drow">${b}<span class="grow1"><b>${t}</b><br><span class="muted">${d}</span></span></div>`;
-  return wrap('onboard', `<p class="brand">SIC.</p>` + title('Hybrid Athlete', 'Dodici settimane di forza, salto e resistenza. I dati restano su questo dispositivo.') +
-    card(feat(kb('A'), 'Forza a corpo libero', 'Tre sedute a settimana, con una scala di progressione per ogni esercizio.') + feat(badge('k-salto', 'salto'), 'Salto per la pallavolo', 'Pochi salti di qualità, dosati settimana per settimana.') + feat(kb('run'), 'Resistenza', 'Due uscite facili che non tolgono energie alla forza.'), 'flush') +
-    card(`<label class="field nomt">Inizio del ciclo<input type="date" data-c="start" value="${esc(p.start)}"></label><p class="muted">Il ciclo parte di lunedì: ${esc(fmtLong(p.start).toLowerCase())}.</p><div class="lab">Allenamenti di squadra, se ne hai</div>${dayChips()}${matchSel()}`) + `<div class="stack">${btn('Inizia', 'onboard-go', { cls: 'pri big' })}${btn('Ho un backup da importare', 'import-pick', { cls: 'ghost' })}</div>`);
+  return wrap('onboard', `<p class="brand">SIC.</p>` + title('Hybrid Athlete', 'Dodici settimane per diventare un atleta completo: forza, esplosività, agilità e resistenza. I dati restano su questo dispositivo.') +
+    card(feat(kb('A'), 'Forza a corpo libero', 'Tre sedute a settimana, con una scala di progressione per ogni esercizio.') + feat(badge('k-salto', 'salto'), 'Esplosività e agilità', 'Salti, scatti e cambi di direzione, dosati settimana per settimana.') + feat(kb('C'), 'Controllo del corpo', 'Verticale, L-sit e front lever, quando la base c’è.') + feat(kb('run'), 'Resistenza', 'Due uscite facili che non tolgono energie alla forza.'), 'flush') +
+    card(`<label class="field nomt">Inizio del ciclo<input type="date" data-c="start" value="${esc(p.start)}"></label><p class="muted">Il ciclo parte di lunedì: ${esc(fmtLong(p.start).toLowerCase())}.</p><div class="lab">Allenamenti di squadra, se ne hai: il piano si adatta</div>${dayChips()}${matchSel()}`) + `<div class="stack">${btn('Inizia', 'onboard-go', { cls: 'pri big' })}${btn('Ho un backup da importare', 'import-pick', { cls: 'ghost' })}</div>`);
 }
 function vRecovery() {
   let prev = false; try { prev = !!localStorage.getItem(KEY_PREV); } catch (e) { /* storage unavailable */ }
@@ -1623,6 +1832,8 @@ function applyImported(next, v1) {
     toast(`Backup importato: ${state.sessions.length} sedute.`);
   } catch (e) { state = old; ui.route = oldRoute; toast('Importazione annullata: il file non è compatibile.'); }
 }
+// A typed measure outside its range is refused, not clamped to the nearest limit.
+const inRange = (v, lo, hi) => { const n = typeof v === 'string' && v.trim() !== '' ? Number(v.replace(',', '.')) : NaN; return isFinite(n) && n >= lo && n <= hi ? n : null; };
 const ACT = {
   nav(k) { if (VIEWS[k]) { ui.route = k; ui.sheet = null; ui.back = null; } },
   'sheet-close'() { ui.sheet = null; ui.back = null; ui.pending = null; },
@@ -1631,7 +1842,7 @@ const ACT = {
   'ex-info'(k, el) { const back = ui.sheet && ui.sheet.list ? ui.sheet : null; sheet('Tecnica', exInfo(k, el?.dataset.n) + (back ? `<div class="stack">${btn('Torna all’elenco', 'sheet-back')}</div>` : '')); ui.back = back; },
   'ex-list'(k) {
     let h;
-    if (k === 'all') h = `<h2>Esercizi e muscoli</h2>` + ['A', 'B', 'C'].map(q => `<p class="lab">${esc(KIND[q])}</p>` + exRows(TPL[q].flatMap(b => b.ex).map(id => ({ ex: id, name: exName(id) })))).join('') + `<p class="lab">Salti</p>` + exRows(JUMP_IDS.map(id => ({ ex: id, name: JUMP[id].n })));
+    if (k === 'all') h = `<h2>Esercizi e muscoli</h2>` + ['A', 'B', 'C'].map(q => `<p class="lab">${esc(KIND[q])}</p>` + exRows(TPL[q].flatMap(b => b.ex).map(id => ({ ex: id, name: exName(id) })))).join('') + `<p class="lab">Agilità e coordinazione</p>` + exRows(AGI_IDS.map(id => ({ ex: id, name: JUMP[id].n }))) + `<p class="lab">Salti</p>` + exRows(JUMP_IDS.map(id => ({ ex: id, name: JUMP[id].n })));
     else { const plan = k === 'oggi' ? todayPlan() : isStrength(k) ? planFor(k, ui.pw ?? weekOf(today())) : []; h = `<h2>${k === 'oggi' ? 'Esercizi di oggi' : esc(KIND[k] || 'Esercizi')}</h2>` + (plan.length ? exRows(plan) : '<p class="muted">Nessun esercizio.</p>'); }
     sheet('Esercizi', h); ui.sheet.list = true;
   },
@@ -1685,7 +1896,7 @@ const ACT = {
     const e = EX[it.ex], started = s.log.some(l => l.p === cur.p);
     let h = `<h2>${it.jump ? 'Opzioni' : 'Variante'}</h2>`;
     if (e) h += `<p class="muted">${started ? 'Hai già registrato serie con questa variante: il cambio vale dalla prossima seduta.' : 'Scegli il gradino che riesci a fare con il margine indicato.'}</p>${e.ladder.map((r, i) => `<button class="lrow" data-a="rung" data-k="${i}" aria-pressed="${r.n === it.name && r.lo === it.lo}"><span>${esc(r.n)}<br><span class="muted">${r.lo}–${r.hi}${r.hold ? ' s' : ''}${r.side ? ' per lato' : ''}</span></span><span class="muted">${r.n === it.name && r.lo === it.lo ? 'In uso' : 'Scegli'}</span></button>`).join('')}${it.load != null ? `<label class="field">Carico in kg<input type="number" inputmode="decimal" min="0" max="200" step="0.5" data-c="load" value="${it.load}"></label>` : ''}`;
-    h += `<div class="stack">${it.jump ? btn('Salta tutti i salti di oggi', 'skip-jumps') : ''}${btn('Salta questo esercizio', 'skip-ex')}</div>`;
+    h += `<div class="stack">${it.jump ? btn(it.role === 'agi' ? 'Salta tutto il blocco di agilità' : 'Salta tutti i salti di oggi', 'skip-jumps') : ''}${btn('Salta questo esercizio', 'skip-ex')}</div>`;
     sheet('Variante', h);
   },
   rung(k) {
@@ -1728,11 +1939,22 @@ const ACT = {
     s.edited = today(); save(); sheet('Dettaglio della seduta', sessSheet(s)); toast('Seduta corretta.');
   },
   'test-add'() { const t = today(); let n = 0; for (const [id, m] of [['tCmj', 'cmj'], ['tAppr', 'appr']]) { const v = num($('#' + id)?.value, 1, 150); if (v != null) { state.tests.push({ date: t, label: '', metric: m, value: v }); n++; } } if (n) { save(); toast('Misura aggiunta.'); } else toast('Inserisci almeno un valore in centimetri.'); },
-  'weight-add'() { const v = num($('#wKg')?.value, 20, 250), t = today(); if (v == null) { toast('Inserisci il peso in chili.'); return; } state.weights = state.weights.filter(x => x.date !== t); state.weights.push({ date: t, kg: Math.round(v * 10) / 10 }); save(); },
+  'weight-add'() { const v = inRange($('#wKg')?.value, 20, 250), t = today(); if (v == null) { toast('Inserisci il peso in chili.'); return; } state.weights = state.weights.filter(x => x.date !== t); state.weights.push({ date: t, kg: Math.round(v * 10) / 10 }); save(); },
   'test-ask'(k) { if (state.tests[+k]) sheet('Conferma eliminazione', `<h2>Eliminare questa misura?</h2><p>Non si può annullare.</p><div class="stack">${btn('Elimina', 'test-del', { k, cls: 'danger' })}</div>`); },
   'test-del'(k) { if (state.tests[+k]) state.tests.splice(+k, 1); ui.sheet = null; save(); },
   'weight-ask'(k) { sheet('Conferma eliminazione', `<h2>Eliminare questo peso?</h2><p>Non si può annullare.</p><div class="stack">${btn('Elimina', 'weight-del', { k, cls: 'danger' })}</div>`); },
   'weight-del'(k) { state.weights = state.weights.filter(x => x.date !== k); ui.sheet = null; save(); },
+  'waist-add'() { const v = inRange($('#wCm')?.value, 40, 200), t = today(); if (v == null) { toast('Inserisci il giro vita in centimetri.'); return; } state.waist = state.waist.filter(x => x.date !== t); state.waist.push({ date: t, cm: Math.round(v * 2) / 2 }); save(); },
+  'waist-ask'(k) { sheet('Conferma eliminazione', `<h2>Eliminare questa misura?</h2><p>Non si può annullare.</p><div class="stack">${btn('Elimina', 'waist-del', { k, cls: 'danger' })}</div>`); },
+  'waist-del'(k) { state.waist = state.waist.filter(x => x.date !== k); ui.sheet = null; save(); },
+  'news-ok'() { state.news = false; save(); },
+  'body-go'() { ui.route = 'progressi'; ui.pt = 'corpo'; ui.sheet = null; },
+  'body-no'() { state.bodyNo = today(); save(); },
+  ppose(k) { if (POSES[k]) ui.ppose = k; },
+  'photo-pick'() { if (!PHOTO.ok) { toast('Qui le foto non si possono salvare.'); return; } const f = $('#photoFile'); f.value = ''; f.click(); },
+  'photo-open'(k) { const p = PHOTO.list.find(x => x.id === k); if (p) sheet('Foto', `<h2>${esc(POSES[p.pose])}, ${esc(fmtDate(p.date))}</h2><img class="pbig" src="${PHOTO.url[p.id]}" alt="${esc(`Foto ${POSES[p.pose].toLowerCase()} del ${fmtDate(p.date)}`)}"><div class="stack">${btn('Elimina questa foto', 'photo-ask', { k, cls: 'ghost danger' })}</div>`); },
+  'photo-ask'(k) { if (PHOTO.list.some(x => x.id === k)) sheet('Conferma eliminazione', `<h2>Eliminare questa foto?</h2><p>Non si può annullare: le foto non sono nel backup.</p><div class="stack">${btn('Elimina', 'photo-del', { k, cls: 'danger' })}</div>`); },
+  'photo-del'(k) { ui.sheet = null; photoDel(k).then(() => toast('Foto eliminata.'), () => toast('Non è stato possibile eliminare la foto.')).then(render); },
   guide(k) { if (GUIDE[k]) sheet('Guida', GUIDE[k]()); },
   export() { const name = `SIC_Hybrid_Athlete_backup_${today()}.json`, text = JSON.stringify(state, null, 1); if (PREVIEW) { previewSave(name, text, true); return; } state.lastExport = today(); save(); download(name, text); },
   'export-raw'() { let raw = ''; try { raw = localStorage.getItem(KEY) || ''; } catch (e) { /* nothing to export */ } if (PREVIEW) { previewSave(`SIC_Hybrid_Athlete_dati_grezzi_${today()}.txt`, raw, false); return; } download(`SIC_Hybrid_Athlete_dati_grezzi_${today()}.txt`, raw); },
@@ -1740,14 +1962,14 @@ const ACT = {
   'restore-prev'() { try { state = normalize(JSON.parse(localStorage.getItem(KEY_PREV))); bootError = null; save(); ui.route = state.onboarded ? 'oggi' : 'onboard'; toast('Copia precedente ripristinata.'); } catch (e) { toast('Anche la copia precedente non è leggibile.'); } },
   'import-pick'() { const f = $('#importFile'); f.value = ''; f.click(); },
   'import-confirm'() { const p = ui.pending; ui.pending = null; ui.sheet = null; if (p) applyImported(p.state, p.v1); },
-  'reset-ask'() { sheet('Conferma cancellazione', `<h2>Cancellare tutti i dati?</h2><p>Sedute, test e impostazioni di questo dispositivo verranno eliminati. Una copia resta recuperabile fino al prossimo salvataggio.</p><div class="stack">${btn('Cancella tutto', 'reset-do', { cls: 'danger' })}</div>`); },
-  'reset-do'() { try { const cur = localStorage.getItem(KEY); if (cur && !bootError) localStorage.setItem(KEY_PREV, cur); localStorage.removeItem(KEY); } catch (e) { /* storage unavailable */ } state = fresh(); bootError = null; ui.sheet = null; ui.route = 'onboard'; },
+  'reset-ask'() { sheet('Conferma cancellazione', `<h2>Cancellare tutti i dati?</h2><p>Sedute, test, misure, foto e impostazioni di questo dispositivo verranno eliminati. Una copia dei dati, foto escluse, resta recuperabile fino al prossimo salvataggio.</p><div class="stack">${btn('Cancella tutto', 'reset-do', { cls: 'danger' })}</div>`); },
+  'reset-do'() { try { const cur = localStorage.getItem(KEY); if (cur && !bootError) localStorage.setItem(KEY_PREV, cur); localStorage.removeItem(KEY); } catch (e) { /* storage unavailable */ } state = fresh(); bootError = null; ui.sheet = null; ui.route = 'onboard'; photosClear().then(render); },
 };
 const CH = {
   start(el) { const d = dateOr(el.value); if (d) { state.profile.start = monday(d); save(); } render(); },
   matchDay(el) { state.profile.matchDay = el.value === '' ? null : int(el.value, 0, 6, null); save(); render(); },
   theme(el) { state.profile.theme = ['auto', 'dark', 'light'].includes(el.value) ? el.value : 'auto'; save(); render(); },
-  tog(el) { const k = el.dataset.k; if (['micro', 'pairs', 'sound', 'skill'].includes(k)) { state.profile[k] = el.checked; save(); } },
+  tog(el) { const k = el.dataset.k; if (['micro', 'pairs', 'sound', 'skill', 'agi'].includes(k)) { state.profile[k] = el.checked; save(); } },
   pex(el) { ui.pex = el.value; render(); $('[data-c="pex"]')?.focus(); },
   dper(el) { ui.dper = el.value; render(); $('[data-c="dper"]')?.focus(); },
   dur(el) { if (ui.fin) ui.fin.dur = el.value; },
@@ -1782,6 +2004,13 @@ $('#importFile').addEventListener('change', async e => {
   render(); if (ui.sheet) $('#sheet .sh')?.focus();
 });
 
+$('#photoFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { await photoAdd(f, ui.ppose); toast('Foto salvata su questo dispositivo.'); }
+  catch (err) { toast(PHOTO.ok ? 'Non riesco a leggere questa foto: prova con un’altra.' : 'Qui le foto non si possono salvare.'); }
+  e.target.value = ''; render();
+});
+
 /* ---------- boot ---------- */
 (function boot() {
   let raw = null;
@@ -1790,6 +2019,7 @@ $('#importFile').addEventListener('change', async e => {
   else { try { const v1 = localStorage.getItem(KEY_V1); if (v1) state = migrateV1(JSON.parse(v1)); } catch (e) { state = fresh(); } }
   ui.route = bootError ? 'recovery' : !state.onboarded ? 'onboard' : activeSession() && state.timer ? 'workout' : 'oggi';
   render();
+  photosLoad().then(() => { if (!ui.sheet && ['oggi', 'progressi'].includes(ui.route)) render(); });
   setInterval(tick, 250);
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
